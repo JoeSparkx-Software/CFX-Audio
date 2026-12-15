@@ -544,10 +544,8 @@ void onRealNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct s
 
   applyVolumeToFx(mute, nvols, vols);
 
-  // Guard default sink: ensure default configured audio sink remains fxsound
-  if (!g.shuttingDown.load() && !g.defaultSinkName.empty() && g.defaultSinkName != kFxNodeName) {
-    setDefaultMeta(kFxNodeName);
-  }
+  // Respect explicit user changes to the system default audio device.
+  // Volume synchronisation must never change audio routing.
 
   if (g_verbose) {
     printf("[pw] volume sync: fxsound <- real '%s'", g.realNodeName.c_str());
