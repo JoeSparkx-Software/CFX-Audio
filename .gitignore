@@ -374,3 +374,6 @@ _CPack_Packages/
 /target/
 /compile_commands.json
 CMakeUserPresets.json
+
+# Local IDE configuration
+/.vscode/
