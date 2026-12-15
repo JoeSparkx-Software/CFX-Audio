@@ -52,8 +52,8 @@ the __linux__ body.
 namespace fxsound_linux {
 namespace {
 
-constexpr const char* kFxNodeName = "fxsound_audio_enhancer";
-constexpr const char* kFxDescription = "FxSound Audio Enhancer";
+constexpr const char* kFxNodeName = "cosmic_audio_fx";
+constexpr const char* kFxDescription = "Cosmic Audio FX";
 constexpr size_t kMaxQ = 8192, kCh = 2;
 
 bool g_verbose = false;
@@ -126,7 +126,7 @@ std::string stateFilePath() {
   const char* xdg = std::getenv("XDG_STATE_HOME");
   std::string base = (xdg && *xdg) ? std::string(xdg)
                                    : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/state";
-  return base + "/fxsound/previous_sink";
+  return base + "/cosmic-audio-fx/previous_sink";
 }
 
 std::string readPrevSinkFile() {
@@ -676,24 +676,24 @@ bool makeStreams() {
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_STREAM_CAPTURE_SINK, "true",
       PW_KEY_TARGET_OBJECT, kFxNodeName,
-      PW_KEY_NODE_NAME, "fxsound_capture",
+      PW_KEY_NODE_NAME, "cosmic_audio_fx_capture",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.capStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "fxsound-capture", cp, &kCapEvents, nullptr);
+  g.capStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-capture", cp, &kCapEvents, nullptr);
 
   pw_properties* pp = pw_properties_new(
       PW_KEY_MEDIA_TYPE, "Audio",
       PW_KEY_MEDIA_CATEGORY, "Playback",
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_TARGET_OBJECT, g.realNodeName.c_str(),
-      PW_KEY_NODE_NAME, "fxsound_playback",
+      PW_KEY_NODE_NAME, "cosmic_audio_fx_playback",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "fxsound-playback", pp, &kPlayEvents, nullptr);
+  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-playback", pp, &kPlayEvents, nullptr);
 
   if (!g.capStream || !g.playStream) {
     destroyStreams();
@@ -727,12 +727,12 @@ bool makePlaybackStream() {
       PW_KEY_MEDIA_CATEGORY, "Playback",
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_TARGET_OBJECT, g.realNodeName.c_str(),
-      PW_KEY_NODE_NAME, "fxsound_playback",
+      PW_KEY_NODE_NAME, "cosmic_audio_fx_playback",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "fxsound-playback", pp, &kPlayEvents, nullptr);
+  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-playback", pp, &kPlayEvents, nullptr);
   if (!g.playStream) return false;
   if (!connectStream(g.playStream, PW_DIRECTION_OUTPUT)) {
     pw_stream_destroy(g.playStream);
@@ -841,7 +841,7 @@ bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
   g_capRing.assign(kMaxQ * kCh, 0.0f);
   g_playRing.assign(kMaxQ * kCh, 0.0f);
 
-  g.loop = pw_thread_loop_new("fxsound-pw", nullptr);
+  g.loop = pw_thread_loop_new("cosmic-audio-fx-pw", nullptr);
   if (!g.loop) return false;
   if (pw_thread_loop_start(g.loop) != 0) return false;
 

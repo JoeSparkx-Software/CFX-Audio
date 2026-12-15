@@ -26,7 +26,7 @@ void dspSessionWriteReal(const std::wstring& name, float v) {
   regWriteString(kSess, name, std::to_wstring(v));
 }
 std::wstring dspDefaultSharedFolder() {
-  std::cerr << "[dsp-reg] startup-only install path -> /usr/share/fxsound\n";
-  return L"/usr/share/fxsound";
+  std::cerr << "[dsp-reg] startup-only install path -> /usr/share/cosmic-audio-fx\n";
+  return L"/usr/share/cosmic-audio-fx";
 }
 }  // namespace fxsound_linux
