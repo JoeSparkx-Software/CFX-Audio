@@ -73,6 +73,22 @@ std::atomic<bool> g_muted{false};
 std::atomic<bool> g_capFlushRequested{false};
 std::atomic<bool> g_playFlushRequested{false};
 
+// Only call when all audio producers and consumers are stopped.
+void resetAudioRuntimeState() {
+  g_capW.store(0, std::memory_order_relaxed);
+  g_capR.store(0, std::memory_order_relaxed);
+  g_playW.store(0, std::memory_order_relaxed);
+  g_playR.store(0, std::memory_order_relaxed);
+
+  g_muted.store(false, std::memory_order_relaxed);
+  g_capFlushRequested.store(false, std::memory_order_relaxed);
+  g_playFlushRequested.store(false, std::memory_order_relaxed);
+
+  g_drift.underruns.store(0, std::memory_order_relaxed);
+  g_drift.overruns.store(0, std::memory_order_relaxed);
+  g_drift.corrections.store(0, std::memory_order_relaxed);
+}
+
 size_t ring_push(std::vector<float>& ring, std::atomic<size_t>& w, std::atomic<size_t>& r,
                  const float* src, size_t frames) {
   const size_t cap = ring.size() / kCh;
@@ -864,6 +880,8 @@ bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
   if (g.loop) return true;  // already running
 
   if (const char* v = std::getenv("FXSOUND_PW_VERBOSE")) g_verbose = (*v != '0');
+  resetAudioRuntimeState();
+
   pw_init(nullptr, nullptr);
   g_capRing.assign(kMaxQ * kCh, 0.0f);
   g_playRing.assign(kMaxQ * kCh, 0.0f);
@@ -973,11 +991,9 @@ bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
     pw_core_sync(g.core, 0, 1);
   }
 
+  // Prepare streams without explicitly changing system audio routing.
+  // Routing activation is controlled by the application.
   bool ok = makeStreams();
-  if (ok) {
-    // make fxsound the default sink
-    if (!setDefaultMeta(kFxNodeName)) setDefaultViaWpctl(kFxNodeName);
-  }
   pw_thread_loop_unlock(g.loop);
 
   if (g_verbose)
@@ -1019,16 +1035,37 @@ void pwShutdown(const std::string& prevSink) {
 }
 
 bool pwConnectedAndSinkReady() {
-  if (!g.loop || !g.core || g.fxsoundNodeId == 0) {
-    return false;
-  }
+  if (!g.loop || !g.core) return false;
+
   pw_thread_loop_lock(g.loop);
+
   bool ready = false;
-  if (!g.realNodeName.empty() && g.playStream != nullptr && findSinkByNodeName(g.realNodeName) != nullptr) {
-    enum pw_stream_state state = pw_stream_get_state(g.playStream, nullptr);
-    ready = (state != PW_STREAM_STATE_ERROR && state != PW_STREAM_STATE_UNCONNECTED);
+
+  if (g.coreConnected.load(std::memory_order_acquire) &&
+      !g.shuttingDown.load(std::memory_order_acquire) &&
+      g.fxsoundNodeId != 0 &&
+      !g.realNodeName.empty() &&
+      g.capStream != nullptr &&
+      g.playStream != nullptr &&
+      findSinkByNodeName(g.realNodeName) != nullptr) {
+
+    const auto captureState =
+        pw_stream_get_state(g.capStream, nullptr);
+
+    const auto playbackState =
+        pw_stream_get_state(g.playStream, nullptr);
+
+    const auto streamReady = [](pw_stream_state state) {
+      return state == PW_STREAM_STATE_PAUSED ||
+             state == PW_STREAM_STATE_STREAMING;
+    };
+
+    ready = streamReady(captureState) &&
+            streamReady(playbackState);
   }
+
   pw_thread_loop_unlock(g.loop);
+
   return ready;
 }
 
