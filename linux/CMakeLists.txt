@@ -42,7 +42,7 @@ target_include_directories(DfxDsp PUBLIC
 )
 # compat/ ONLY for DfxDsp/ptutil (never PipeWire). No force-include.
 target_include_directories(DfxDsp PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/compat)
-target_compile_definitions(DfxDsp PRIVATE JUCE_MODAL_LOOPS_PERMITTED DSPSOFT_TARGET PT_NON_MFC PT_DSP_BUILD=2)
+target_compile_definitions(DfxDsp PRIVATE DSPSOFT_TARGET PT_NON_MFC PT_DSP_BUILD=2)
 target_compile_options(DfxDsp PRIVATE -O2 -ffp-contract=off -fno-strict-aliasing -fwrapv)
 
 # ---- AudioPassthruCore (static, no WASAPI, no PipeWire) ----
@@ -88,3 +88,25 @@ if(FXSOUND_LINUX_WERROR)
 endif()
 target_compile_options(AudioPassthruCore PRIVATE -Wall -Wextra)
 target_compile_options(DfxDsp PRIVATE -Wall -Wextra)
+
+# Cosmic Audio FX native DSP smoke test
+add_executable(cafx_dsp_smoke
+    ${REPO_ROOT}/tests/native/dsp_smoke.cpp
+)
+
+target_link_libraries(cafx_dsp_smoke PRIVATE
+    DfxDsp
+    AudioPassthruCore
+)
+
+# Native engine automated tests
+enable_testing()
+
+add_test(
+    NAME dsp_smoke
+    COMMAND cafx_dsp_smoke
+)
+
+set_tests_properties(dsp_smoke PROPERTIES
+    TIMEOUT 30
+)
