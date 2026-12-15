@@ -1,6 +1,6 @@
 # Linux port — CMake build system for FxSound
 # Windows .jucer/.vcxproj/.sln are untouched. This file is Linux-only.
-cmake_minimum_required(VERSION 3.22)
+cmake_minimum_required(VERSION 3.24)
 project(CosmicAudioFXNative VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -108,5 +108,46 @@ add_test(
 )
 
 set_tests_properties(dsp_smoke PROPERTIES
+    TIMEOUT 30
+)
+
+# Cosmic Audio FX native engine
+add_library(CosmicAudioEngine STATIC
+    ${REPO_ROOT}/native/engine/CosmicAudioEngine.cpp
+)
+
+target_include_directories(CosmicAudioEngine PUBLIC
+    ${REPO_ROOT}/native/include
+)
+
+target_link_libraries(CosmicAudioEngine PUBLIC
+    "$<LINK_GROUP:RESCAN,AudioPassthruCore,DfxDsp>"
+    Threads::Threads
+)
+
+target_compile_options(CosmicAudioEngine PRIVATE
+    -Wall -Wextra -Werror
+)
+
+# Cosmic Audio FX engine integration test
+add_executable(cafx_engine_smoke
+    ${REPO_ROOT}/tests/native/engine_smoke.cpp
+)
+
+target_link_libraries(cafx_engine_smoke PRIVATE
+    CosmicAudioEngine
+)
+
+target_compile_options(cafx_engine_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME engine_smoke
+    COMMAND cafx_engine_smoke
+        ${REPO_ROOT}/assets/presets/factory/1.fac
+)
+
+set_tests_properties(engine_smoke PROPERTIES
     TIMEOUT 30
 )

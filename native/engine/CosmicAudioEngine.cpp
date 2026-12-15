@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "CosmicAudioEngine.h"
+#include "float_convert.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <stdexcept>
+#include <type_traits>
+
+namespace cosmic_audio_fx {
+
+namespace {
+
+constexpr std::size_t MaxBlockFrames = 1024;
+
+bool validEffect(CosmicAudioEngine::Effect effect)
+{
+    const auto value = static_cast<int>(effect);
+    return value >= 0 && value < 5;
+}
+
+} // namespace
+
+CosmicAudioEngine::CosmicAudioEngine()
+{
+    if (dsp_.setSignalFormat(
+            BitsPerSample,
+            Channels,
+            SampleRate,
+            BitsPerSample) != 0)
+    {
+        throw std::runtime_error(
+            "Failed to initialise DSP signal format");
+    }
+
+    dsp_.powerOn(false);
+}
+
+void CosmicAudioEngine::setEnabled(bool enabled)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    dsp_.powerOn(enabled);
+    enabled_ = enabled;
+}
+
+bool CosmicAudioEngine::isEnabled() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return enabled_;
+}
+
+void CosmicAudioEngine::setMuted(bool muted)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    muted_ = muted;
+}
+
+bool CosmicAudioEngine::isMuted() const
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return muted_;
+}
+
+bool CosmicAudioEngine::setEffect(Effect effect, float value)
+{
+    if (!validEffect(effect) ||
+        !std::isfinite(value) ||
+        value < 0.0f ||
+        value > 10.0f)
+    {
+        return false;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    dsp_.setEffectValue(
+        static_cast<DfxDsp::Effect>(effect),
+        value);
+
+    return true;
+}
+
+float CosmicAudioEngine::getEffect(Effect effect)
+{
+    if (!validEffect(effect))
+        return -1.0f;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return dsp_.getEffectValue(
+        static_cast<DfxDsp::Effect>(effect)) * 10.0f;
+}
+
+int CosmicAudioEngine::equalizerBandCount()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    return dsp_.getNumEqBands();
+}
+
+bool CosmicAudioEngine::loadPreset(const std::wstring& path)
+{
+    if (path.empty())
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const bool loaded = dsp_.loadPreset(path) == 0;
+
+    dsp_.powerOn(enabled_);
+
+    return loaded;
+}
+
+bool CosmicAudioEngine::process(
+    float* samples,
+    std::size_t frames)
+{
+    if (frames == 0)
+        return true;
+
+    if (!samples || frames > MaxBlockFrames)
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const auto count = frames * Channels;
+
+    if (muted_) {
+        std::fill_n(samples, count, 0.0f);
+        return true;
+    }
+
+    // True DSP bypass: leave floating-point samples unchanged.
+    if (!enabled_)
+        return true;
+
+    static_assert(std::is_same_v<int16_t, short>);
+
+    std::array<short, MaxBlockFrames * Channels> pcm{};
+
+    fxsound_linux::f32_to_s16_block(
+        samples, pcm.data(), count);
+
+    const int result = dsp_.processAudio(
+        pcm.data(),
+        pcm.data(),
+        static_cast<int>(frames),
+        0);
+
+    // Preserve the original samples if DSP processing fails.
+    if (result != 0)
+        return false;
+
+    fxsound_linux::s16_to_f32_block(
+        pcm.data(), samples, count);
+
+    return true;
+}
+
+} // namespace cosmic_audio_fx

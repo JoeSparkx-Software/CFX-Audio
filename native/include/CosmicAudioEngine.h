@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#pragma once
+
+#include "DfxDsp.h"
+
+#include <cstddef>
+#include <mutex>
+#include <string>
+
+namespace cosmic_audio_fx {
+
+class CosmicAudioEngine final {
+public:
+    CosmicAudioEngine();
+    ~CosmicAudioEngine() = default;
+
+    CosmicAudioEngine(const CosmicAudioEngine&) = delete;
+    CosmicAudioEngine& operator=(const CosmicAudioEngine&) = delete;
+
+    static constexpr int SampleRate = 48000;
+    static constexpr int Channels = 2;
+    static constexpr int BitsPerSample = 16;
+
+    enum class Effect {
+        Fidelity = 0,
+        Ambience = 1,
+        Surround = 2,
+        DynamicBoost = 3,
+        Bass = 4
+    };
+
+    void setEnabled(bool enabled);
+    bool isEnabled() const;
+
+    void setMuted(bool muted);
+    bool isMuted() const;
+
+    bool setEffect(Effect effect, float value);
+    float getEffect(Effect effect);
+
+    int equalizerBandCount();
+
+    bool loadPreset(const std::wstring& path);
+
+    bool process(float* samples, std::size_t frames);
+
+private:
+    mutable std::mutex mutex_;
+    DfxDsp dsp_;
+
+    bool enabled_ = false;
+    bool muted_ = false;
+};
+
+} // namespace cosmic_audio_fx
