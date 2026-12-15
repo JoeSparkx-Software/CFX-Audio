@@ -367,3 +367,10 @@ _CPack_Packages/
 *.AppImage
 
 
+
+# Cosmic Audio FX build artifacts
+/build/
+/build-*/
+/target/
+/compile_commands.json
+CMakeUserPresets.json
