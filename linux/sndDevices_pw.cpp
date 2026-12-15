@@ -57,13 +57,21 @@ constexpr const char* kFxDescription = "Cosmic Audio FX";
 constexpr size_t kMaxQ = 8192, kCh = 2;
 
 bool g_verbose = false;
-PwDrift g_drift;
+struct AtomicPwDrift {
+  std::atomic<uint64_t> underruns{0};
+  std::atomic<uint64_t> overruns{0};
+  std::atomic<uint64_t> corrections{0};
+};
+
+AtomicPwDrift g_drift;
 
 // ---- SPSC rings: capture RT thread produces, DSP worker consumes;
 //      DSP worker produces, playback RT thread consumes. ----
 std::vector<float> g_capRing, g_playRing;
 std::atomic<size_t> g_capW{0}, g_capR{0}, g_playW{0}, g_playR{0};
 std::atomic<bool> g_muted{false};
+std::atomic<bool> g_capFlushRequested{false};
+std::atomic<bool> g_playFlushRequested{false};
 
 size_t ring_push(std::vector<float>& ring, std::atomic<size_t>& w, std::atomic<size_t>& r,
                  const float* src, size_t frames) {
@@ -247,8 +255,19 @@ bool makePlaybackStream();
 bool setDefaultMeta(const std::string& nodeName);
 
 void flushBuffersInternal() {
-  g_capR.store(g_capW.load(std::memory_order_relaxed), std::memory_order_release);
-  g_playR.store(g_playW.load(std::memory_order_relaxed), std::memory_order_release);
+  g_capFlushRequested.store(true, std::memory_order_release);
+  g_playFlushRequested.store(true, std::memory_order_release);
+}
+
+void consumeFlushRequest(
+    std::atomic<bool>& requested,
+    std::atomic<size_t>& writeCursor,
+    std::atomic<size_t>& readCursor) {
+  if (requested.exchange(false, std::memory_order_acq_rel)) {
+    readCursor.store(
+        writeCursor.load(std::memory_order_acquire),
+        std::memory_order_release);
+  }
 }
 
 SinkInfo* findSinkByNodeName(const std::string& name) {
@@ -593,7 +612,7 @@ void capProcess(void*) {
     const float* src = (const float*)((const uint8_t*)d->data + d->chunk->offset);
     size_t frames = d->chunk->size / (kCh * sizeof(float));
     size_t pushed = ring_push(g_capRing, g_capW, g_capR, src, frames);
-    if (pushed < frames) g_drift.overruns++;  // worker behind; newest dropped
+    if (pushed < frames) g_drift.overruns.fetch_add(1, std::memory_order_relaxed);  // worker behind; newest dropped
   }
   pw_stream_queue_buffer(g.capStream, b);
 }
@@ -605,10 +624,12 @@ void playProcess(void*) {
   if (d->data) {
     size_t maxFrames = d->maxsize / (kCh * sizeof(float));
     size_t frames = std::min(maxFrames, (size_t)(b->requested ? b->requested : maxFrames));
+    consumeFlushRequest(
+        g_playFlushRequested, g_playW, g_playR);
     size_t got = ring_pop(g_playRing, g_playW, g_playR, (float*)d->data, frames);
     if (got < frames) {
       memset((float*)d->data + got * kCh, 0, (frames - got) * kCh * sizeof(float));
-      g_drift.underruns++;
+      g_drift.underruns.fetch_add(1, std::memory_order_relaxed);
     }
     d->chunk->offset = 0;
     d->chunk->stride = (uint32_t)(kCh * sizeof(float));
@@ -826,7 +847,13 @@ void pwSetVerbose(bool v) { g_verbose = v; }
 bool pwVerbose() { return g_verbose; }
 
 void pwSetDeviceCallback(PwDeviceCb cb) { g_cb = std::move(cb); }
-PwDrift pwDrift() { return g_drift; }
+PwDrift pwDrift() {
+  return {
+    g_drift.underruns.load(std::memory_order_relaxed),
+    g_drift.overruns.load(std::memory_order_relaxed),
+    g_drift.corrections.load(std::memory_order_relaxed)
+  };
+}
 float pwFxsoundVolume() {
   if (g.lastFxMute) return 0.0f;
   float v = g.lastFxVolCount > 0 ? g.lastFxVol[0] : 1.0f;
@@ -1108,12 +1135,14 @@ void pwFlushBuffers() {
 }
 
 size_t pwCaptureRead(float* dst, size_t maxFrames) {
+  consumeFlushRequest(
+      g_capFlushRequested, g_capW, g_capR);
   return ring_pop(g_capRing, g_capW, g_capR, dst, maxFrames);
 }
 
 size_t pwPlaybackWrite(const float* src, size_t frames) {
   size_t n = ring_push(g_playRing, g_playW, g_playR, src, frames);
-  if (n < frames) g_drift.corrections++;  // playback ring full -> drop surplus
+  if (n < frames) g_drift.corrections.fetch_add(1, std::memory_order_relaxed);  // playback ring full -> drop surplus
   return n;
 }
 
