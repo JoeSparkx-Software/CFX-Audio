@@ -114,6 +114,7 @@ set_tests_properties(dsp_smoke PROPERTIES
 # Cosmic Audio FX native engine
 add_library(CosmicAudioEngine STATIC
     ${REPO_ROOT}/native/engine/CosmicAudioEngine.cpp
+    ${REPO_ROOT}/native/engine/PresetCatalog.cpp
 )
 
 target_include_directories(CosmicAudioEngine PUBLIC
@@ -179,4 +180,27 @@ target_link_libraries(cafx_audio_runner PRIVATE
 
 target_compile_options(cafx_audio_runner PRIVATE
     -Wall -Wextra -Werror
+)
+
+# Factory preset discovery and loading test
+add_executable(cafx_preset_smoke
+    ${REPO_ROOT}/tests/native/preset_smoke.cpp
+)
+
+target_link_libraries(cafx_preset_smoke PRIVATE
+    CosmicAudioEngine
+)
+
+target_compile_options(cafx_preset_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME preset_smoke
+    COMMAND cafx_preset_smoke
+        ${REPO_ROOT}/assets/presets/factory
+)
+
+set_tests_properties(preset_smoke PROPERTIES
+    TIMEOUT 30
 )

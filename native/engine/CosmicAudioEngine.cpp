@@ -114,6 +114,14 @@ bool CosmicAudioEngine::loadPreset(const std::wstring& path)
     return loaded;
 }
 
+DfxPreset CosmicAudioEngine::getPresetInfo(
+    const std::wstring& path)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    return dsp_.getPresetInfo(path);
+}
+
 bool CosmicAudioEngine::process(
     float* samples,
     std::size_t frames)

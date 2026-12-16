@@ -42,6 +42,7 @@ public:
     int equalizerBandCount();
 
     bool loadPreset(const std::wstring& path);
+    DfxPreset getPresetInfo(const std::wstring& path);
 
     bool process(float* samples, std::size_t frames);
 
