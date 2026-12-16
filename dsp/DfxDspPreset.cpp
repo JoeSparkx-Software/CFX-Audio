@@ -17,6 +17,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "ptLong.h"   /* FxSound Linux port: fixed-width DSP pt_long (see ptLong.h) */
 #include "u_DfxDsp.h"
+#include "DfxSdk.h"
+#include "dfxp.h"
 #include "vals.h"
 #include "qnt.h"
 #include "ptutil/dfxp/u_dfxp.h"
@@ -88,11 +90,64 @@ int DfxDspPrivate::loadPreset(std::wstring preset_file_full_path)
 	//if (dfxg_PresetCalcAndSetDirtyFlag(hp_dfxg) != OKAY)
 	//return(NOT_OKAY);
 
-	/*setEffectValue(DfxDsp::Effect::Fidelity, fidelity_.value*10.0f);
-	setEffectValue(DfxDsp::Effect::Ambience, ambience_.value*10.0f);
-	setEffectValue(DfxDsp::Effect::Surround, surround_.value*10.0f);
-	setEffectValue(DfxDsp::Effect::DynamicBoost, dynamic_boost_.value*10.0f);
-	setEffectValue(DfxDsp::Effect::Bass, bass_boost_.value*10.0f);*/
+	/*
+     * Apply loaded effect values to the active DSP.
+     * Preserve the individual bypass flags stored in the preset.
+     */
+    const struct {
+        int button;
+        int knob;
+        bool bypass;
+        realtype value;
+    } effects[] = {
+        {
+            DFX_UI_BUTTON_FIDELITY,
+            DFX_UI_KNOB_FIDELITY,
+            fidelity_.bypass,
+            fidelity_.value
+        },
+        {
+            DFX_UI_BUTTON_AMBIENCE,
+            DFX_UI_KNOB_AMBIENCE,
+            ambience_.bypass,
+            ambience_.value
+        },
+        {
+            DFX_UI_BUTTON_SURROUND,
+            DFX_UI_KNOB_SURROUND,
+            surround_.bypass,
+            surround_.value
+        },
+        {
+            DFX_UI_BUTTON_DYNAMIC_BOOST,
+            DFX_UI_KNOB_DYNAMIC_BOOST,
+            dynamic_boost_.bypass,
+            dynamic_boost_.value
+        },
+        {
+            DFX_UI_BUTTON_BASS_BOOST,
+            DFX_UI_KNOB_BASS_BOOST,
+            bass_boost_.bypass,
+            bass_boost_.value
+        }
+    };
+
+    for (const auto& effect : effects)
+    {
+        if (dfxpSetButtonValue(
+                dfxp_handle_,
+                effect.button,
+                effect.bypass ? 0 : 1) != OKAY ||
+            dfxpSetKnobValue(
+                dfxp_handle_,
+                effect.knob,
+                effect.value,
+                false) != OKAY)
+        {
+            valsFreeUp(&new_vals_hdl);
+            return NOT_OKAY;
+        }
+    }
 
 	/* Free the vals handle */
 	if (valsFreeUp(&new_vals_hdl) != OKAY)
