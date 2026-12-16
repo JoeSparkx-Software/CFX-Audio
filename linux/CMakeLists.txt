@@ -165,3 +165,18 @@ target_link_libraries(cafx_pw_diagnostic PRIVATE
 target_compile_options(cafx_pw_diagnostic PRIVATE
     -Wall -Wextra -Werror
 )
+
+# Cosmic Audio FX live audio runner
+add_executable(cafx_audio_runner
+    ${REPO_ROOT}/native/tools/audio_runner.cpp
+)
+
+target_link_libraries(cafx_audio_runner PRIVATE
+    CosmicAudioEngine
+    AudioPassthruPW
+    Threads::Threads
+)
+
+target_compile_options(cafx_audio_runner PRIVATE
+    -Wall -Wextra -Werror
+)

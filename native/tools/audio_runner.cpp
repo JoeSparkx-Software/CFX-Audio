@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "CosmicAudioEngine.h"
+#include "sndDevices_pw.h"
+
+#include <array>
+#include <chrono>
+#include <csignal>
+#include <filesystem>
+#include <iostream>
+#include <thread>
+
+namespace pw = fxsound_linux;
+
+using cosmic_audio_fx::CosmicAudioEngine;
+using namespace std::chrono_literals;
+
+namespace {
+
+volatile std::sig_atomic_t running = 1;
+
+void stopHandler(int)
+{
+    running = 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv)
+{
+    std::signal(SIGINT, stopHandler);
+    std::signal(SIGTERM, stopHandler);
+
+    try {
+        CosmicAudioEngine engine;
+
+        if (argc > 1) {
+            const auto preset =
+                std::filesystem::path(argv[1]);
+
+            if (!engine.loadPreset(preset.wstring())) {
+                std::cerr << "Failed to load preset\n";
+                return 1;
+            }
+        } else {
+            using Effect = CosmicAudioEngine::Effect;
+
+            engine.setEffect(Effect::Fidelity, 3.0f);
+            engine.setEffect(Effect::Ambience, 2.0f);
+            engine.setEffect(Effect::Surround, 0.0f);
+            engine.setEffect(Effect::DynamicBoost, 2.0f);
+            engine.setEffect(Effect::Bass, 3.0f);
+        }
+
+        engine.setEnabled(true);
+
+        pw::pwSetVerbose(true);
+
+        if (!pw::pwStartup("", 0)) {
+            std::cerr << "PipeWire startup failed\n";
+            return 2;
+        }
+
+        struct ShutdownGuard {
+            ~ShutdownGuard() {
+                pw::pwShutdown("");
+            }
+        } shutdownGuard;
+
+        bool ready = false;
+
+        for (int i = 0; i < 100 && running; ++i) {
+            if (pw::pwConnectedAndSinkReady()) {
+                ready = true;
+                break;
+            }
+
+            std::this_thread::sleep_for(100ms);
+        }
+
+        if (!ready) {
+            std::cerr << "Audio streams not ready\n";
+            return 3;
+        }
+
+        std::cout << "\nCosmic Audio FX is running\n"
+                  << "Enhancement: ENABLED\n"
+                  << "Output: "
+                  << pw::pwGetSelectedOutput()
+                  << "\nRoute a music player to cosmic_audio_fx."
+                  << "\nPress Ctrl+C to stop.\n"
+                  << std::endl;
+
+        constexpr std::size_t frames = 1024;
+
+        std::array<float, frames * 2> buffer{};
+
+        uint64_t totalFrames = 0;
+        uint64_t processingErrors = 0;
+        uint64_t droppedFrames = 0;
+
+        auto lastReport = std::chrono::steady_clock::now();
+
+        // This thread acts as our dedicated audio worker.
+        while (running) {
+            const auto count =
+                pw::pwCaptureRead(buffer.data(), frames);
+
+            if (count > 0) {
+                if (!engine.process(buffer.data(), count))
+                    ++processingErrors;
+
+                const auto written =
+                    pw::pwPlaybackWrite(buffer.data(), count);
+
+                droppedFrames += count - written;
+                totalFrames += count;
+            } else {
+                std::this_thread::sleep_for(1ms);
+            }
+
+            const auto now =
+                std::chrono::steady_clock::now();
+
+            if (now - lastReport >= 5s) {
+                const auto drift = pw::pwDrift();
+
+                std::cout
+                    << "Frames: " << totalFrames
+                    << " | DSP errors: " << processingErrors
+                    << " | Dropped: " << droppedFrames
+                    << " | Underruns: " << drift.underruns
+                    << " | Overruns: " << drift.overruns
+                    << std::endl;
+
+                lastReport = now;
+            }
+        }
+
+        std::cout << "\nStopping Cosmic Audio FX..."
+                  << std::endl;
+
+        return processingErrors == 0 ? 0 : 4;
+
+    } catch (const std::exception& e) {
+        std::cerr << "Engine error: " << e.what() << '\n';
+        return 5;
+    }
+}
