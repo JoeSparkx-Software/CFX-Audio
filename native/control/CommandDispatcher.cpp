@@ -1,0 +1,372 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+#include "CommandDispatcher.h"
+
+#include <array>
+#include <cmath>
+#include <cuchar>
+#include <climits>
+#include <locale.h>
+#include <map>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace cosmic_audio_fx {
+
+using Json = nlohmann::json;
+using Effect = CosmicAudioEngine::Effect;
+
+namespace {
+
+const std::array<std::pair<const char*, Effect>, 5>
+    effectNames{{
+        {"fidelity", Effect::Fidelity},
+        {"ambience", Effect::Ambience},
+        {"surround", Effect::Surround},
+        {"dynamicboost", Effect::DynamicBoost},
+        {"bass", Effect::Bass}
+    }};
+
+const std::map<std::string, Effect> effectAliases{
+    {"fidelity", Effect::Fidelity},
+    {"clarity", Effect::Fidelity},
+    {"ambience", Effect::Ambience},
+    {"surround", Effect::Surround},
+    {"dynamicboost", Effect::DynamicBoost},
+    {"dynamic_boost", Effect::DynamicBoost},
+    {"bass", Effect::Bass},
+    {"bassboost", Effect::Bass},
+    {"bass_boost", Effect::Bass}
+};
+
+class Utf8LocaleGuard final {
+public:
+    Utf8LocaleGuard()
+    {
+        locale_ = newlocale(
+            LC_CTYPE_MASK, "C.UTF-8", nullptr);
+
+        if (!locale_)
+            throw std::runtime_error(
+                "Unable to create UTF-8 locale");
+
+        previous_ = uselocale(locale_);
+
+        if (!previous_) {
+            freelocale(locale_);
+
+            throw std::runtime_error(
+                "Unable to activate UTF-8 locale");
+        }
+    }
+
+    ~Utf8LocaleGuard()
+    {
+        uselocale(previous_);
+        freelocale(locale_);
+    }
+
+    Utf8LocaleGuard(const Utf8LocaleGuard&) = delete;
+    Utf8LocaleGuard& operator=(
+        const Utf8LocaleGuard&) = delete;
+
+private:
+    locale_t locale_ = nullptr;
+    locale_t previous_ = nullptr;
+};
+
+std::string toUtf8(const std::wstring& value)
+{
+    static_assert(sizeof(wchar_t) == 4);
+
+    Utf8LocaleGuard locale;
+    std::mbstate_t state{};
+    std::string result;
+
+    for (const wchar_t character : value) {
+        const auto codepoint =
+            static_cast<char32_t>(character);
+
+        if (codepoint > 0x10FFFF ||
+            (codepoint >= 0xD800 &&
+             codepoint <= 0xDFFF))
+        {
+            throw std::invalid_argument(
+                "Invalid Unicode codepoint");
+        }
+
+        char buffer[MB_LEN_MAX];
+
+        const auto count = std::c32rtomb(
+            buffer, codepoint, &state);
+
+        if (count == static_cast<std::size_t>(-1))
+            throw std::invalid_argument(
+                "Invalid Unicode character");
+
+        result.append(buffer, count);
+    }
+
+    return result;
+}
+
+std::wstring fromUtf8(const std::string& value)
+{
+    static_assert(sizeof(wchar_t) == 4);
+
+    Utf8LocaleGuard locale;
+    std::mbstate_t state{};
+    std::wstring result;
+
+    std::size_t offset = 0;
+
+    while (offset < value.size()) {
+        char32_t character = 0;
+
+        const auto count = std::mbrtoc32(
+            &character,
+            value.data() + offset,
+            value.size() - offset,
+            &state);
+
+        if (count == static_cast<std::size_t>(-1) ||
+            count == static_cast<std::size_t>(-2) ||
+            count == static_cast<std::size_t>(-3))
+        {
+            throw std::invalid_argument(
+                "Invalid UTF-8 string");
+        }
+
+        if (character > 0x10FFFF ||
+            (character >= 0xD800 &&
+             character <= 0xDFFF))
+        {
+            throw std::invalid_argument(
+                "Invalid Unicode codepoint");
+        }
+
+        result.push_back(
+            static_cast<wchar_t>(character));
+
+        offset += count == 0 ? 1 : count;
+    }
+
+    return result;
+}
+
+} // namespace
+
+CommandDispatcher::CommandDispatcher(
+    CosmicAudioEngine& engine,
+    const PresetCatalog& presets)
+    : engine_(engine),
+      presets_(presets)
+{
+}
+
+Json CommandDispatcher::execute(const Json& request)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    Json id = nullptr;
+
+    try {
+        if (!request.is_object())
+            throw std::invalid_argument(
+                "Request must be an object");
+
+        if (request.contains("id"))
+            id = request.at("id");
+
+        const auto method =
+            request.at("method").get<std::string>();
+
+        const auto params =
+            request.value("params", Json::object());
+
+        if (!params.is_object())
+            throw std::invalid_argument(
+                "Params must be an object");
+
+        return {
+            {"id", id},
+            {"result", dispatch(method, params)}
+        };
+
+    } catch (const std::exception& error) {
+        return {
+            {"id", id},
+            {"error", {
+                {"message", error.what()}
+            }}
+        };
+    }
+}
+
+Json CommandDispatcher::dispatch(
+    const std::string& method,
+    const Json& params)
+{
+    if (method == "status.get")
+        return getStatus();
+
+    if (method == "power.set") {
+        const bool enabled =
+            params.at("enabled").get<bool>();
+
+        engine_.setEnabled(enabled);
+
+        return {
+            {"success", true},
+            {"power", engine_.isEnabled()}
+        };
+    }
+
+    if (method == "preset.list") {
+        Json list = Json::array();
+
+        for (const auto& preset : presets_.entries()) {
+            list.push_back({
+                {"name", toUtf8(preset.name)},
+                {"factory", preset.factory}
+            });
+        }
+
+        return list;
+    }
+
+    if (method == "preset.set") {
+        const auto name =
+            params.at("name").get<std::string>();
+
+        if (!engine_.isEnabled())
+            throw std::runtime_error(
+                "Enhancement must be enabled");
+
+        const auto* preset =
+            presets_.find(fromUtf8(name));
+
+        if (!preset)
+            throw std::invalid_argument(
+                "Unknown preset: " + name);
+
+        if (!engine_.loadPreset(
+                preset->path.wstring()))
+        {
+            throw std::runtime_error(
+                "Preset loading failed");
+        }
+
+        selectedPreset_ = name;
+        modified_ = false;
+
+        return {
+            {"success", true},
+            {"preset", selectedPreset_}
+        };
+    }
+
+    if (method == "effects.set") {
+        const auto& values = params.at("effects");
+
+        if (!values.is_object() || values.empty())
+            throw std::invalid_argument(
+                "Expected effect values");
+
+        std::vector<std::pair<Effect, float>> changes;
+
+        // Validate the entire request before applying it.
+        for (auto it = values.begin();
+             it != values.end(); ++it)
+        {
+            const auto alias =
+                effectAliases.find(it.key());
+
+            if (alias == effectAliases.end())
+                throw std::invalid_argument(
+                    "Unknown effect: " + it.key());
+
+            const float value = it.value().get<float>();
+
+            if (!std::isfinite(value) ||
+                value < 0.0f || value > 10.0f)
+            {
+                throw std::invalid_argument(
+                    "Effect value outside 0-10 range");
+            }
+
+            for (const auto& change : changes) {
+                if (change.first == alias->second)
+                    throw std::invalid_argument(
+                        "Duplicate effect alias");
+            }
+
+            changes.emplace_back(alias->second, value);
+        }
+
+        for (const auto& change : changes) {
+            if (!engine_.setEffect(
+                    change.first, change.second))
+            {
+                throw std::runtime_error(
+                    "Effect update failed");
+            }
+        }
+
+        modified_ = true;
+
+        return {
+            {"success", true},
+            {"modified", modified_}
+        };
+    }
+
+    throw std::invalid_argument(
+        "Unknown method: " + method);
+}
+
+Json CommandDispatcher::getStatus()
+{
+    Json effects = Json::object();
+
+    for (const auto& item : effectNames) {
+        effects[item.first] =
+            engine_.getEffect(item.second);
+    }
+
+    const auto eq = engine_.getEqualizerState();
+
+    Json bands = Json::array();
+
+    for (const auto& band : eq.bands) {
+        bands.push_back({
+            {"index", band.index},
+            {"frequency", band.frequency},
+            {"gain", band.gain},
+            {"min_frequency", band.minFrequency},
+            {"max_frequency", band.maxFrequency}
+        });
+    }
+
+    return {
+        {"running", true},
+        {"power", engine_.isEnabled()},
+        {"muted", engine_.isMuted()},
+        {"preset", selectedPreset_.empty()
+            ? Json(nullptr)
+            : Json(selectedPreset_)},
+        {"modified", modified_},
+        {"effects", effects},
+        {"equalizer", {
+            {"num_bands", eq.bands.size()},
+            {"bands", bands},
+            {"balance", eq.balance},
+            {"master_gain", eq.masterGain},
+            {"filter_q", eq.filterQ},
+            {"volume_leveling", eq.volumeLeveling}
+        }}
+    };
+}
+
+} // namespace cosmic_audio_fx

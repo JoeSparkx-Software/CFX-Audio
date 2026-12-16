@@ -204,3 +204,46 @@ add_test(
 set_tests_properties(preset_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Shared application control layer
+find_package(nlohmann_json 3.11 REQUIRED)
+
+add_library(CosmicAudioControl STATIC
+    ${REPO_ROOT}/native/control/CommandDispatcher.cpp
+)
+
+target_include_directories(CosmicAudioControl PUBLIC
+    ${REPO_ROOT}/native/include
+)
+
+target_link_libraries(CosmicAudioControl PUBLIC
+    CosmicAudioEngine
+    nlohmann_json::nlohmann_json
+)
+
+target_compile_options(CosmicAudioControl PRIVATE
+    -Wall -Wextra -Werror
+)
+
+# Shared control interface tests
+add_executable(cafx_control_smoke
+    ${REPO_ROOT}/tests/native/control_smoke.cpp
+)
+
+target_link_libraries(cafx_control_smoke PRIVATE
+    CosmicAudioControl
+)
+
+target_compile_options(cafx_control_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME control_smoke
+    COMMAND cafx_control_smoke
+        ${REPO_ROOT}/assets/presets/factory
+)
+
+set_tests_properties(control_smoke PROPERTIES
+    TIMEOUT 30
+)
