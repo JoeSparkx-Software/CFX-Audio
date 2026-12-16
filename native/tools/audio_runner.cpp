@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "CosmicAudioEngine.h"
+#include "PresetCatalog.h"
+#include "CommandDispatcher.h"
+#include "ControlServer.h"
 #include "sndDevices_pw.h"
 
 #include <array>
@@ -54,6 +57,23 @@ int main(int argc, char** argv)
 
         engine.setEnabled(true);
 
+        cosmic_audio_fx::PresetCatalog catalog;
+
+        if (!catalog.scan(
+                engine,
+                CAFX_FACTORY_PRESET_DIR,
+                true))
+        {
+            throw std::runtime_error(
+                "Cannot discover factory presets");
+        }
+
+        cosmic_audio_fx::CommandDispatcher dispatcher(
+            engine, catalog);
+
+        cosmic_audio_fx::ControlServer server(
+            dispatcher);
+
         pw::pwSetVerbose(true);
 
         if (!pw::pwStartup("", 0)) {
@@ -82,6 +102,12 @@ int main(int argc, char** argv)
             std::cerr << "Audio streams not ready\n";
             return 3;
         }
+
+        server.start();
+
+        std::cout << "Control socket: "
+                  << server.socketPath()
+                  << std::endl;
 
         std::cout << "\nCosmic Audio FX is running\n"
                   << "Enhancement: ENABLED\n"
@@ -139,6 +165,8 @@ int main(int argc, char** argv)
 
         std::cout << "\nStopping Cosmic Audio FX..."
                   << std::endl;
+
+        server.stop();
 
         return processingErrors == 0 ? 0 : 4;
 

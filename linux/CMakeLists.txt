@@ -247,3 +247,20 @@ add_test(
 set_tests_properties(control_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Local Unix socket control transport
+target_sources(CosmicAudioControl PRIVATE
+    ${REPO_ROOT}/native/control/ControlServer.cpp
+)
+
+target_link_libraries(CosmicAudioControl PRIVATE
+    Threads::Threads
+)
+
+target_link_libraries(cafx_audio_runner PRIVATE
+    CosmicAudioControl
+)
+
+target_compile_definitions(cafx_audio_runner PRIVATE
+    CAFX_FACTORY_PRESET_DIR="${REPO_ROOT}/assets/presets/factory"
+)
