@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cmath>
+#include <charconv>
 #include <cuchar>
 #include <climits>
 #include <locale.h>
@@ -319,6 +320,154 @@ Json CommandDispatcher::dispatch(
         return {
             {"success", true},
             {"modified", modified_}
+        };
+    }
+
+    if (method == "eq.count.set") {
+        const auto& value = params.at("count");
+
+        if (!value.is_number_integer() ||
+            value < 5 || value > 31)
+        {
+            throw std::invalid_argument(
+                "Invalid EQ band count");
+        }
+
+        if (!engine_.setEqualizerBandCount(
+                value.get<int>()))
+        {
+            throw std::invalid_argument(
+                "Supported band counts: 5, 10, 15, 20, 31");
+        }
+
+        modified_ = true;
+
+        return {
+            {"success", true},
+            {"modified", modified_},
+            {"num_bands", engine_.equalizerBandCount()}
+        };
+    }
+
+    if (method == "eq.gains.set" ||
+        method == "eq.frequencies.set")
+    {
+        const auto& bands = params.at("bands");
+
+        if (!bands.is_object() ||
+            bands.empty() ||
+            bands.size() > 31)
+        {
+            throw std::invalid_argument(
+                "Expected EQ band values");
+        }
+
+        std::vector<std::pair<int, float>> changes;
+
+        for (auto it = bands.begin();
+             it != bands.end(); ++it)
+        {
+            const auto& key = it.key();
+
+            int index = -1;
+
+            const auto parsed = std::from_chars(
+                key.data(),
+                key.data() + key.size(),
+                index);
+
+            if (parsed.ec != std::errc{} ||
+                parsed.ptr != key.data() + key.size() ||
+                index < 0 || index >= 31)
+            {
+                throw std::invalid_argument(
+                    "Invalid band index: " + key);
+            }
+
+            if (!it.value().is_number())
+                throw std::invalid_argument(
+                    "Band value must be numeric");
+
+            const float value = it.value().get<float>();
+
+            if (!std::isfinite(value))
+                throw std::invalid_argument(
+                    "Band value must be finite");
+
+            changes.emplace_back(index, value);
+        }
+
+        const bool success =
+            method == "eq.gains.set"
+                ? engine_.setEqualizerBandGains(changes)
+                : engine_.setEqualizerBandFrequencies(
+                    changes);
+
+        if (!success)
+            throw std::invalid_argument(
+                "Invalid equalizer band update");
+
+        modified_ = true;
+
+        return {
+            {"success", true},
+            {"modified", modified_}
+        };
+    }
+
+    if (method == "eq.balance.set" ||
+        method == "eq.master_gain.set" ||
+        method == "eq.filter_q.set" ||
+        method == "eq.volume_leveling.set")
+    {
+        const auto& input = params.at("value");
+
+        if (!input.is_number())
+            throw std::invalid_argument(
+                "Expected numeric value");
+
+        const float value = input.get<float>();
+
+        bool success = false;
+
+        if (method == "eq.balance.set")
+            success = engine_.setBalance(value);
+
+        else if (method == "eq.master_gain.set")
+            success = engine_.setMasterGain(value);
+
+        else if (method == "eq.filter_q.set")
+            success = engine_.setFilterQ(value);
+
+        else if (method == "eq.volume_leveling.set")
+            success = engine_.setVolumeLeveling(value);
+
+        if (!success)
+            throw std::invalid_argument(
+                "Equalizer setting outside permitted range");
+
+        modified_ = true;
+
+        const auto state = engine_.getEqualizerState();
+
+        float applied = 0.0f;
+
+        if (method == "eq.balance.set")
+            applied = state.balance;
+
+        else if (method == "eq.master_gain.set")
+            applied = state.masterGain;
+
+        else if (method == "eq.filter_q.set")
+            applied = state.filterQ;
+
+        else if (method == "eq.volume_leveling.set")
+            applied = state.volumeLeveling;
+
+        return {
+            {"success", true},
+            {"modified", modified_},
+            {"value", applied}
         };
     }
 

@@ -47,6 +47,13 @@ void printHelp()
         "  cosmic-audio-fx --preset=\"Music\"\n"
         "  cosmic-audio-fx "
             "--set_effect=\"bass:8,clarity:5\"\n"
+        "  cosmic-audio-fx --num_bands=5|10|15|20|31\n"
+        "  cosmic-audio-fx --set_band_gain=\"0:3,1:-2\"\n"
+        "  cosmic-audio-fx --set_band_freq=\"0:25\"\n"
+        "  cosmic-audio-fx --balance=0\n"
+        "  cosmic-audio-fx --master_gain=-3\n"
+        "  cosmic-audio-fx --filter_q=1.5\n"
+        "  cosmic-audio-fx --volume_leveling=2\n"
         "  cosmic-audio-fx --help\n\n"
         "Effects (0-10):\n"
         "  fidelity / clarity\n"
@@ -122,6 +129,104 @@ Json parseEffects(const std::string& input)
     return effects;
 }
 
+float parseNumber(
+    const std::string& number,
+    float minimum,
+    float maximum)
+{
+    float value = 0.0f;
+
+    const auto parsed = std::from_chars(
+        number.data(),
+        number.data() + number.size(),
+        value);
+
+    if (parsed.ec != std::errc{} ||
+        parsed.ptr != number.data() + number.size() ||
+        !std::isfinite(value) ||
+        value < minimum ||
+        value > maximum)
+    {
+        throw std::invalid_argument(
+            "Invalid numeric value: " + number);
+    }
+
+    return value;
+}
+
+Json parseBands(
+    const std::string& input,
+    float minimum,
+    float maximum)
+{
+    if (input.empty())
+        throw std::invalid_argument(
+            "No equalizer band values supplied");
+
+    Json bands = Json::object();
+
+    std::size_t start = 0;
+
+    while (start < input.size()) {
+        const auto comma = input.find(',', start);
+
+        const auto pair = input.substr(
+            start,
+            comma == std::string::npos
+                ? std::string::npos
+                : comma - start);
+
+        const auto colon = pair.find(':');
+
+        if (colon == std::string::npos ||
+            colon == 0 ||
+            colon + 1 == pair.size())
+        {
+            throw std::invalid_argument(
+                "Expected band:value");
+        }
+
+        const auto key = pair.substr(0, colon);
+
+        int index = -1;
+
+        const auto parsed = std::from_chars(
+            key.data(),
+            key.data() + key.size(),
+            index);
+
+        if (parsed.ec != std::errc{} ||
+            parsed.ptr != key.data() + key.size() ||
+            index < 0 || index >= 31)
+        {
+            throw std::invalid_argument(
+                "Invalid EQ band index: " + key);
+        }
+
+        const auto canonical = std::to_string(index);
+
+        if (bands.contains(canonical))
+            throw std::invalid_argument(
+                "Duplicate EQ band: " + canonical);
+
+        bands[canonical] = parseNumber(
+            pair.substr(colon + 1),
+            minimum,
+            maximum);
+
+        if (comma == std::string::npos)
+            break;
+
+        start = comma + 1;
+
+        if (start == input.size())
+            throw std::invalid_argument(
+                "Trailing comma in band list");
+    }
+
+    return bands;
+}
+
 Json makeRequest(const std::string& argument)
 {
     Json request = {
@@ -157,6 +262,60 @@ Json makeRequest(const std::string& argument)
         request["method"] = "effects.set";
         request["params"]["effects"] =
             parseEffects(argument.substr(13));
+
+    } else if (argument.rfind("--num_bands=", 0) == 0) {
+        const auto value = argument.substr(12);
+
+        if (value != "5" &&
+            value != "10" &&
+            value != "15" &&
+            value != "20" &&
+            value != "31")
+        {
+            throw std::invalid_argument(
+                "Supported band counts: 5, 10, 15, 20, 31");
+        }
+
+        request["method"] = "eq.count.set";
+        request["params"]["count"] = std::stoi(value);
+
+    } else if (
+        argument.rfind("--set_band_gain=", 0) == 0)
+    {
+        request["method"] = "eq.gains.set";
+        request["params"]["bands"] = parseBands(
+            argument.substr(16), -12.0f, 12.0f);
+
+    } else if (
+        argument.rfind("--set_band_freq=", 0) == 0)
+    {
+        request["method"] = "eq.frequencies.set";
+        request["params"]["bands"] = parseBands(
+            argument.substr(16), 1.0f, 24000.0f);
+
+    } else if (argument.rfind("--balance=", 0) == 0) {
+        request["method"] = "eq.balance.set";
+        request["params"]["value"] = parseNumber(
+            argument.substr(10), -20.0f, 20.0f);
+
+    } else if (
+        argument.rfind("--master_gain=", 0) == 0)
+    {
+        request["method"] = "eq.master_gain.set";
+        request["params"]["value"] = parseNumber(
+            argument.substr(14), -20.0f, 20.0f);
+
+    } else if (argument.rfind("--filter_q=", 0) == 0) {
+        request["method"] = "eq.filter_q.set";
+        request["params"]["value"] = parseNumber(
+            argument.substr(11), 1.0f, 3.0f);
+
+    } else if (
+        argument.rfind("--volume_leveling=", 0) == 0)
+    {
+        request["method"] = "eq.volume_leveling.set";
+        request["params"]["value"] = parseNumber(
+            argument.substr(18), 0.0f, 4.0f);
 
     } else {
         throw std::invalid_argument(

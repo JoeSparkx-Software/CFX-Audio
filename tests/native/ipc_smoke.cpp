@@ -6,6 +6,7 @@
 #include "ControlServer.h"
 
 #include <cerrno>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <iostream>
@@ -218,6 +219,111 @@ int main(int argc, char** argv)
             response.at("result").at("effects").at("bass")
                 == 8.0,
             "Effect change reflected in engine status");
+
+        check(call("eq.count.set", {
+            {"count", 10}
+        }).contains("result"),
+              "Change EQ resolution over IPC");
+
+        check(call("eq.gains.set", {
+            {"bands", {{"0", 3.0}, {"1", -2.0}}}
+        }).contains("result"),
+              "Change EQ gains over IPC");
+
+        response = call("status.get");
+
+        auto eq = response.at("result").at("equalizer");
+
+        check(eq.at("num_bands") == 10,
+              "EQ resolution readback");
+
+        check(std::abs(
+            eq.at("bands").at(0).at("gain").get<float>()
+                - 3.0f) < 0.15f,
+              "EQ gain readback");
+
+        check(call("eq.frequencies.set", {
+            {"bands", {{"0", 75.0}}}
+        }).contains("result"),
+              "Change EQ frequency over IPC");
+
+        response = call("status.get");
+
+        check(std::abs(
+            response.at("result").at("equalizer")
+                .at("bands").at(0)
+                .at("frequency").get<float>()
+                - 75.0f) < 0.15f,
+              "EQ frequency readback");
+
+        check(call("eq.balance.set", {
+            {"value", -5.0}
+        }).contains("result"),
+              "Set balance over IPC");
+
+        check(call("eq.master_gain.set", {
+            {"value", -3.0}
+        }).contains("result"),
+              "Set master gain over IPC");
+
+        check(call("eq.filter_q.set", {
+            {"value", 2.0}
+        }).contains("result"),
+              "Set filter Q over IPC");
+
+        check(call("eq.volume_leveling.set", {
+            {"value", 2.0}
+        }).contains("result"),
+              "Set volume leveling over IPC");
+
+        response = call("status.get");
+        eq = response.at("result").at("equalizer");
+
+        check(eq.at("balance") == -5.0,
+              "Balance readback");
+
+        check(eq.at("master_gain") == -3.0,
+              "Master gain readback");
+
+        check(eq.at("filter_q") == 2.0,
+              "Filter Q readback");
+
+        check(eq.at("volume_leveling") == 2.0,
+              "Volume leveling readback");
+
+        check(call("eq.count.set", {
+            {"count", 7}
+        }).contains("error"),
+              "Reject unsupported EQ resolution");
+
+        check(call("eq.count.set", {
+            {"count", 10.5}
+        }).contains("error"),
+              "Reject fractional EQ resolution");
+
+        check(call("eq.gains.set", {
+            {"bands", {{"0", 5.0}, {"1", 99.0}}}
+        }).contains("error"),
+              "Reject invalid EQ gain batch");
+
+        response = call("status.get");
+
+        check(std::abs(
+            response.at("result").at("equalizer")
+                .at("bands").at(0)
+                .at("gain").get<float>()
+                - 3.0f) < 0.15f,
+              "Invalid EQ batch preserves gain");
+
+        check(call("eq.frequencies.set", {
+            {"bands", {{"0", 99999.0}}}
+        }).contains("error"),
+              "Reject invalid EQ frequency");
+
+        check(call("eq.balance.set", {
+            {"value", true}
+        }).contains("error"),
+              "Reject nonnumeric EQ setting");
 
         check(request("{broken json").contains("error"),
               "Malformed JSON rejected");
