@@ -9,7 +9,7 @@ use cosmic::app::Settings;
 use cosmic::iced::Size;
 
 fn main() -> cosmic::iced::Result {
-    let settings = Settings::default().size(Size::new(760.0, 680.0));
+    let settings = Settings::default().size(Size::new(1200.0, 720.0));
 
     cosmic::app::run::<App>(settings, ())
 }

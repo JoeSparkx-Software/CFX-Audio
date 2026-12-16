@@ -1,102 +1,77 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 mod effects;
+mod equalizer;
+mod status_bar;
+mod toolbar;
+mod visualizer;
 
 use crate::app::App;
 use crate::message::Message;
 
-use cosmic::iced::Length;
+use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn main_view(app: &App) -> Element<'_, Message> {
-    let mut content = widget::column::with_capacity(16)
-        .spacing(16)
-        .padding(24)
-        .width(Length::Fill)
-        .push(widget::text::title1("Cosmic Audio FX"))
-        .push(widget::text::body(
-            "System-wide audio enhancement for Linux",
-        ));
-
-    let connection_label = if app.busy {
-        "Communicating with audio engine..."
-    } else if app.error.is_some() {
-        "Audio engine request failed"
-    } else if app.status.is_some() {
-        "Audio engine connected"
-    } else {
-        "Audio engine disconnected"
-    };
-
     let mut refresh = widget::button::suggested("Refresh");
 
     if !app.busy {
         refresh = refresh.on_press(Message::Refresh);
     }
 
-    content = content.push(
-        widget::row::with_capacity(2)
-            .spacing(12)
-            .push(widget::text::body(connection_label))
-            .push(refresh),
-    );
+    let enabled = app.status.as_ref().is_some_and(|status| status.power);
+
+    let mut power = widget::button::suggested(if enabled { "Power On" } else { "Power Off" });
+
+    if app.status.is_some() && !app.busy {
+        power = power.on_press(Message::SetPower(!enabled));
+    }
+
+    let heading = widget::row::with_capacity(3)
+        .spacing(12)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .push(widget::text::title2("Cosmic Audio FX").width(Length::Fill))
+        .push(refresh)
+        .push(power);
+
+    let mut content = widget::column::with_capacity(8)
+        .spacing(16)
+        .padding(20)
+        .width(Length::Fill)
+        .push(heading)
+        .push(toolbar::view(app))
+        .push(visualizer::view(app));
 
     if let Some(error) = &app.error {
         content = content.push(widget::text::body(error.as_str()));
     }
 
-    if let Some(status) = &app.status {
-        let enabled = status.power;
+    let mut effect_panel = widget::column::with_capacity(2)
+        .spacing(16)
+        .padding(16)
+        .width(Length::Fixed(250.0))
+        .push(widget::text::title3("Audio Effects"));
 
-        let mut power = widget::button::suggested(if enabled {
-            "Disable enhancement"
-        } else {
-            "Enable enhancement"
-        });
-
-        if !app.busy {
-            power = power.on_press(Message::SetPower(!enabled));
-        }
-
-        content = content
-            .push(widget::text::title3("Audio enhancement"))
-            .push(power);
-
-        let preset = status.preset.as_deref().unwrap_or("Custom");
-
-        let suffix = if status.modified { " (modified)" } else { "" };
-
-        content = content.push(widget::text::title3(format!("Preset: {preset}{suffix}")));
-
-        let mut preset_list = widget::column::with_capacity(app.presets.len()).spacing(6);
-
-        for group in app.presets.chunks(3) {
-            let mut row = widget::row::with_capacity(3).spacing(6);
-
-            for preset in group {
-                let mut button = widget::button::suggested(preset.name.as_str());
-
-                if enabled && !app.busy {
-                    button = button.on_press(Message::SelectPreset(preset.name.clone()));
-                }
-
-                row = row.push(button);
-            }
-
-            preset_list = preset_list.push(row);
-        }
-
-        content = content
-            .push(preset_list)
-            .push(widget::text::title3("Audio effects"))
-            .push(effects::view(app));
-
-        content = content.push(widget::text::body(format!(
-            "Equalizer: {} bands",
-            status.equalizer.num_bands,
-        )));
+    if app.status.is_some() {
+        effect_panel = effect_panel.push(effects::view(app));
+    } else {
+        effect_panel = effect_panel.push(widget::text::body("Engine disconnected"));
     }
 
-    widget::scrollable(content).into()
+    let main_panels = widget::row::with_capacity(2)
+        .spacing(16)
+        .width(Length::Fill)
+        .push(effect_panel)
+        .push(equalizer::view(app));
+
+    content = content.push(main_panels);
+
+    widget::column::with_capacity(2)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .push(widget::scrollable(content).height(Length::Fill))
+        .push(status_bar::view(app))
+        .into()
 }
