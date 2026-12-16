@@ -303,3 +303,17 @@ target_link_libraries(cosmic-audio-fx PRIVATE
 target_compile_options(cosmic-audio-fx PRIVATE
     -Wall -Wextra -Werror
 )
+
+# Command-line argument validation
+add_test(
+    NAME cli_smoke
+    COMMAND bash
+        ${REPO_ROOT}/tests/native/run_ipc_test.sh
+        bash
+        ${REPO_ROOT}/tests/native/cli_smoke.sh
+        $<TARGET_FILE:cosmic-audio-fx>
+)
+
+set_tests_properties(cli_smoke PROPERTIES
+    TIMEOUT 30
+)
