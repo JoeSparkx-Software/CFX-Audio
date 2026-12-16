@@ -151,3 +151,17 @@ add_test(
 set_tests_properties(engine_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Live PipeWire lifecycle diagnostic
+add_executable(cafx_pw_diagnostic
+    ${REPO_ROOT}/tests/native/pw_diagnostic.cpp
+)
+
+target_link_libraries(cafx_pw_diagnostic PRIVATE
+    AudioPassthruPW
+    Threads::Threads
+)
+
+target_compile_options(cafx_pw_diagnostic PRIVATE
+    -Wall -Wextra -Werror
+)

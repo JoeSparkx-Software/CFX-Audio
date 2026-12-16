@@ -200,6 +200,7 @@ struct PwState {
   bool libraryInitialised = false;
   bool loopStarted = false;
   bool startupComplete = false;
+  bool volumeMirrorEnabled = false;
 
   pw_thread_loop* loop = nullptr;
   pw_context* ctx = nullptr;
@@ -253,6 +254,7 @@ struct PwState {
     libraryInitialised = false;
     loopStarted = false;
     startupComplete = false;
+    volumeMirrorEnabled = false;
 
     loop = nullptr;
     ctx = nullptr;
@@ -325,6 +327,7 @@ const pw_core_events kCoreEvents = []() {
 }();
 
 void registryGlobal(void*, uint32_t id, uint32_t, const char* type, uint32_t, const struct spa_dict* props) {
+  if (g.shuttingDown.load()) return;
   if (strcmp(type, PW_TYPE_INTERFACE_Node) == 0) {
     const char* mediaClass = props ? spa_dict_lookup(props, PW_KEY_MEDIA_CLASS) : nullptr;
     const char* nodeName = props ? spa_dict_lookup(props, PW_KEY_NODE_NAME) : nullptr;
@@ -380,6 +383,7 @@ void registryGlobal(void*, uint32_t id, uint32_t, const char* type, uint32_t, co
 }
 
 void registryGlobalRemove(void*, uint32_t id) {
+  if (g.shuttingDown.load()) return;
   auto it = g.sinks.find(id);
   if (it == g.sinks.end()) return;
   bool isFx = (it->second.nodeName == kFxNodeName);
@@ -472,7 +476,7 @@ void onFxNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa
   // Never overwrite the real physical sink until its current volume has been learned.
   // The physical device was already playing audio at the user's active volume;
   // fxsound must adopt the real device's volume first.
-  if (!g.realVolumeKnown) return;
+  if (g.shuttingDown.load() || !g.realVolumeKnown) return;
 
   auto now = std::chrono::steady_clock::now();
   auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - g.lastFxWriteTime).count();
@@ -524,6 +528,9 @@ void onFxNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa
   }
   if (!realDiffers && g.realVolumeKnown) return;
 
+  if (!g.volumeMirrorEnabled || g.shuttingDown.load())
+    return;
+
   applyVolumeToReal(mute, nvols, vols);
   if (g_verbose) {
     printf("[pw] volume mirror: real '%s' <-", g.realNodeName.c_str());
@@ -533,7 +540,8 @@ void onFxNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa
 }
 
 void onRealNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa_pod* param) {
-  if (id != SPA_PARAM_Props || !param || !g.fxNode) return;
+  if (g.shuttingDown.load() ||
+      id != SPA_PARAM_Props || !param || !g.fxNode) return;
 
   auto now = std::chrono::steady_clock::now();
   auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - g.lastRealWriteTime).count();
@@ -793,6 +801,7 @@ bool makeSink() {
       PW_KEY_MEDIA_CLASS, "Audio/Sink",
       PW_KEY_NODE_NAME, kFxNodeName,
       PW_KEY_NODE_DESCRIPTION, kFxDescription,
+      "priority.session", "1",
       PW_KEY_OBJECT_LINGER, "false",
       PW_KEY_NODE_PAUSE_ON_IDLE, "false",
       "session.suspend-timeout-seconds", "0",
@@ -884,6 +893,40 @@ float pwFxsoundVolume() {
   return v < 0.02f ? 0.02f : v;
 }
 
+// RAII ownership of the PipeWire thread-loop lock.
+class PwLoopLock final {
+public:
+  explicit PwLoopLock(pw_thread_loop* loop)
+      : loop_(loop) {
+    lock();
+  }
+
+  ~PwLoopLock() {
+    unlock();
+  }
+
+  PwLoopLock(const PwLoopLock&) = delete;
+  PwLoopLock& operator=(const PwLoopLock&) = delete;
+
+  void lock() {
+    if (!locked_) {
+      pw_thread_loop_lock(loop_);
+      locked_ = true;
+    }
+  }
+
+  void unlock() {
+    if (locked_) {
+      pw_thread_loop_unlock(loop_);
+      locked_ = false;
+    }
+  }
+
+private:
+  pw_thread_loop* loop_;
+  bool locked_ = false;
+};
+
 static bool initialisePipeWire(
     const std::string& prevSink, int /*bufferMs*/) {
   if (g.startupComplete) return true;
@@ -902,16 +945,20 @@ static bool initialisePipeWire(
   if (pw_thread_loop_start(g.loop) != 0) return false;
   g.loopStarted = true;
 
-  pw_thread_loop_lock(g.loop);
+  PwLoopLock loopLock(g.loop);
   g.ctx = pw_context_new(pw_thread_loop_get_loop(g.loop), nullptr, 0);
-  if (!g.ctx) { pw_thread_loop_unlock(g.loop); return false; }
+  if (!g.ctx) { loopLock.unlock(); return false; }
   g.core = pw_context_connect(g.ctx, nullptr, 0);
-  if (!g.core) { pw_thread_loop_unlock(g.loop); return false; }
+  if (!g.core) { loopLock.unlock(); return false; }
 
   static pw_core_events coreEv = kCoreEvents;
   pw_core_add_listener(g.core, &g.coreListener, &coreEv, nullptr);
 
   g.reg = pw_core_get_registry(g.core, PW_VERSION_REGISTRY, 0);
+  if (!g.reg) {
+    loopLock.unlock();
+    return false;
+  }
   g.regProxy = (pw_proxy*)g.reg;
   static pw_registry_events regEv = []() {
     pw_registry_events e{};
@@ -928,18 +975,23 @@ static bool initialisePipeWire(
   g.prevSink = prev;
 
   // create the fxsound virtual sink
-  if (!makeSink()) { pw_thread_loop_unlock(g.loop); return false; }
+  if (!makeSink()) { loopLock.unlock(); return false; }
 
   // wait for the registry to report it (up to 10s); metadata events settle too
   for (int i = 0; i < 100 && (!g.fxsoundNodeId || g.defaultSinkName.empty()); i++) {
-    pw_thread_loop_unlock(g.loop);
+    loopLock.unlock();
     std::this_thread::sleep_for(std::chrono::milliseconds(100));
-    pw_thread_loop_lock(g.loop);
+    loopLock.lock();
     pw_core_sync(g.core, 0, 1);
   }
-  if (!g.fxsoundNodeId) { pw_thread_loop_unlock(g.loop); return false; }
+  if (!g.fxsoundNodeId) { loopLock.unlock(); return false; }
 
   // record previous default: if the saved one is missing, stale, or virtual, adopt active default (if non-virtual)
+  // Prefer the current effective output over stale saved state.
+  SinkInfo* activeSink = findSinkByNodeName(g.defaultSinkName);
+  if (activeSink && activeSink->nodeName != kFxNodeName)
+    g.prevSink = activeSink->nodeName;
+
   SinkInfo* prevSinkInfo = findSinkByNodeName(g.prevSink);
   if (!prevSinkInfo || prevSinkInfo->isVirtual || g.prevSink == kFxNodeName) {
     std::string def = g.defaultSinkName.empty() ? currentDefaultFromWpctl() : g.defaultSinkName;
@@ -997,9 +1049,9 @@ static bool initialisePipeWire(
   // Synchronize with PipeWire to ensure the real node's initial volume is received
   // and applied to the fxsound virtual sink before fxsound becomes default sink.
   for (int i = 0; i < 20 && !g.realVolumeKnown; i++) {
-    pw_thread_loop_unlock(g.loop);
+    loopLock.unlock();
     std::this_thread::sleep_for(std::chrono::milliseconds(25));
-    pw_thread_loop_lock(g.loop);
+    loopLock.lock();
     pw_core_sync(g.core, 0, 1);
   }
 
@@ -1007,7 +1059,6 @@ static bool initialisePipeWire(
   // Routing activation is controlled by the application.
   bool ok = makeStreams();
   g.startupComplete = ok;
-  pw_thread_loop_unlock(g.loop);
 
   if (g_verbose)
     printf("[pw] startup %s (prev='%s' real='%s')\n", ok ? "OK" : "FAILED", g.prevSink.c_str(), g.realNodeName.c_str());
@@ -1106,12 +1157,15 @@ bool pwStartup(const std::string& prevSink, int bufferMs) {
   if (g.startupComplete)
     return true;
 
-  if (!initialisePipeWire(prevSink, bufferMs)) {
-    releasePipeWireResources();
-    return false;
+  try {
+    if (initialisePipeWire(prevSink, bufferMs))
+      return true;
+  } catch (...) {
+    fprintf(stderr, "[pw] Exception during startup\\n");
   }
 
-  return true;
+  releasePipeWireResources();
+  return false;
 }
 
 bool pwConnectedAndSinkReady() {
