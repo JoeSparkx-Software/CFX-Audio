@@ -290,3 +290,16 @@ add_test(
 set_tests_properties(ipc_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Lightweight command-line client
+add_executable(cosmic-audio-fx
+    ${REPO_ROOT}/native/tools/cafx_cli.cpp
+)
+
+target_link_libraries(cosmic-audio-fx PRIVATE
+    nlohmann_json::nlohmann_json
+)
+
+target_compile_options(cosmic-audio-fx PRIVATE
+    -Wall -Wextra -Werror
+)
