@@ -197,6 +197,10 @@ struct SinkInfo {
 };
 
 struct PwState {
+  bool libraryInitialised = false;
+  bool loopStarted = false;
+  bool startupComplete = false;
+
   pw_thread_loop* loop = nullptr;
   pw_context* ctx = nullptr;
   pw_core* core = nullptr;
@@ -246,6 +250,10 @@ struct PwState {
 
   // atomics block copy assignment; clear by hand
   void reset() {
+    libraryInitialised = false;
+    loopStarted = false;
+    startupComplete = false;
+
     loop = nullptr;
     ctx = nullptr;
     core = nullptr;
@@ -876,19 +884,23 @@ float pwFxsoundVolume() {
   return v < 0.02f ? 0.02f : v;
 }
 
-bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
-  if (g.loop) return true;  // already running
+static bool initialisePipeWire(
+    const std::string& prevSink, int /*bufferMs*/) {
+  if (g.startupComplete) return true;
+  if (g.loop || g.libraryInitialised) return false;
 
   if (const char* v = std::getenv("FXSOUND_PW_VERBOSE")) g_verbose = (*v != '0');
   resetAudioRuntimeState();
 
   pw_init(nullptr, nullptr);
+  g.libraryInitialised = true;
   g_capRing.assign(kMaxQ * kCh, 0.0f);
   g_playRing.assign(kMaxQ * kCh, 0.0f);
 
   g.loop = pw_thread_loop_new("cosmic-audio-fx-pw", nullptr);
   if (!g.loop) return false;
   if (pw_thread_loop_start(g.loop) != 0) return false;
+  g.loopStarted = true;
 
   pw_thread_loop_lock(g.loop);
   g.ctx = pw_context_new(pw_thread_loop_get_loop(g.loop), nullptr, 0);
@@ -994,6 +1006,7 @@ bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
   // Prepare streams without explicitly changing system audio routing.
   // Routing activation is controlled by the application.
   bool ok = makeStreams();
+  g.startupComplete = ok;
   pw_thread_loop_unlock(g.loop);
 
   if (g_verbose)
@@ -1001,37 +1014,104 @@ bool pwStartup(const std::string& prevSink, int /*bufferMs*/) {
   return ok;
 }
 
-void pwShutdown(const std::string& prevSink) {
-  if (!g.loop) return;
+// Lifecycle operations must be serialised by the caller.
+// The external DSP worker must already have stopped.
+static void releasePipeWireResources() {
   g.shuttingDown.store(true);
 
-  // restore the previous default only if the current default is still fxsound
-  bool currentIsFxsound = g.defaultSinkName.empty() || g.defaultSinkName == kFxNodeName;
-  pwRestorePrevious(prevSink.empty() ? g.prevSink : prevSink, currentIsFxsound);
+  if (g.loop && g.loopStarted)
+    pw_thread_loop_lock(g.loop);
 
-  pw_thread_loop_lock(g.loop);
   destroyStreams();
+
   if (g.fxNode) {
     spa_hook_remove(&g.fxNodeListener);
     pw_proxy_destroy((pw_proxy*)g.fxNode);
     g.fxNode = nullptr;
   }
+
   if (g.realNode) {
     spa_hook_remove(&g.realNodeListener);
     pw_proxy_destroy((pw_proxy*)g.realNode);
     g.realNode = nullptr;
   }
-  if (g.sinkProxy) { pw_proxy_destroy(g.sinkProxy); g.sinkProxy = nullptr; }
-  if (g.metaProxy) { pw_proxy_destroy(g.metaProxy); g.meta = nullptr; g.metaProxy = nullptr; }
-  if (g.regProxy) { pw_proxy_destroy(g.regProxy); g.reg = nullptr; g.regProxy = nullptr; }
-  pw_thread_loop_unlock(g.loop);
 
-  pw_thread_loop_stop(g.loop);
-  pw_core_disconnect(g.core);
-  pw_context_destroy(g.ctx);
-  pw_thread_loop_destroy(g.loop);
+  if (g.sinkProxy) {
+    pw_proxy_destroy(g.sinkProxy);
+    g.sinkProxy = nullptr;
+  }
+
+  if (g.metaProxy) {
+    pw_proxy_destroy(g.metaProxy);
+    g.metaProxy = nullptr;
+    g.meta = nullptr;
+  }
+
+  if (g.regProxy) {
+    pw_proxy_destroy(g.regProxy);
+    g.regProxy = nullptr;
+    g.reg = nullptr;
+  }
+
+  if (g.loop && g.loopStarted) {
+    pw_thread_loop_unlock(g.loop);
+    pw_thread_loop_stop(g.loop);
+  }
+
+  if (g.core)
+    pw_core_disconnect(g.core);
+
+  if (g.ctx)
+    pw_context_destroy(g.ctx);
+
+  if (g.loop)
+    pw_thread_loop_destroy(g.loop);
+
+  const bool deinitialise = g.libraryInitialised;
+
+  g_cb = {};
   g.reset();
-  pw_deinit();
+
+  resetAudioRuntimeState();
+
+  g_capRing.clear();
+  g_playRing.clear();
+
+  if (deinitialise)
+    pw_deinit();
+}
+
+void pwShutdown(const std::string& prevSink) {
+  g.shuttingDown.store(true);
+
+  if (g.startupComplete && g.loop && g.loopStarted) {
+    pw_thread_loop_lock(g.loop);
+
+    const bool currentIsFxsound =
+        g.defaultSinkName == kFxNodeName;
+
+    const std::string previous =
+        prevSink.empty() ? g.prevSink : prevSink;
+
+    pw_thread_loop_unlock(g.loop);
+
+    if (currentIsFxsound)
+      pwRestorePrevious(previous, true);
+  }
+
+  releasePipeWireResources();
+}
+
+bool pwStartup(const std::string& prevSink, int bufferMs) {
+  if (g.startupComplete)
+    return true;
+
+  if (!initialisePipeWire(prevSink, bufferMs)) {
+    releasePipeWireResources();
+    return false;
+  }
+
+  return true;
 }
 
 bool pwConnectedAndSinkReady() {
