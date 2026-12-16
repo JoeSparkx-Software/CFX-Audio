@@ -734,7 +734,14 @@ bool makeStreams() {
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.capStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-capture", cp, &kCapEvents, nullptr);
+  g.capStream = pw_stream_new(
+      g.core, "cosmic-audio-fx-capture", cp);
+
+  if (g.capStream) {
+    g.capListener = {};
+    pw_stream_add_listener(
+        g.capStream, &g.capListener, &kCapEvents, nullptr);
+  }
 
   pw_properties* pp = pw_properties_new(
       PW_KEY_MEDIA_TYPE, "Audio",
@@ -746,7 +753,14 @@ bool makeStreams() {
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-playback", pp, &kPlayEvents, nullptr);
+  g.playStream = pw_stream_new(
+      g.core, "cosmic-audio-fx-playback", pp);
+
+  if (g.playStream) {
+    g.playListener = {};
+    pw_stream_add_listener(
+        g.playStream, &g.playListener, &kPlayEvents, nullptr);
+  }
 
   if (!g.capStream || !g.playStream) {
     destroyStreams();
@@ -785,7 +799,14 @@ bool makePlaybackStream() {
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
-  g.playStream = pw_stream_new_simple(pw_thread_loop_get_loop(g.loop), "cosmic-audio-fx-playback", pp, &kPlayEvents, nullptr);
+  g.playStream = pw_stream_new(
+      g.core, "cosmic-audio-fx-playback", pp);
+
+  if (g.playStream) {
+    g.playListener = {};
+    pw_stream_add_listener(
+        g.playStream, &g.playListener, &kPlayEvents, nullptr);
+  }
   if (!g.playStream) return false;
   if (!connectStream(g.playStream, PW_DIRECTION_OUTPUT)) {
     pw_stream_destroy(g.playStream);
