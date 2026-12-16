@@ -132,7 +132,6 @@ int DfxDspPrivate::getGraphicEqInfoFromVals(PT_HANDLE *hp_vals)
     realtype r_freq;
 	int i_band_num;
 	int i_eq_on;
-	float f_bass_boost_value;
 
 	int graphic_eq_num_bands = DFXP_GRAPHIC_EQ_NUM_BANDS;
 
@@ -174,8 +173,16 @@ int DfxDspPrivate::getGraphicEqInfoFromVals(PT_HANDLE *hp_vals)
 		//    incorrect/overlapping ranges, so a band-count mismatch keeps the live fixed
 		//    (ISO or generic log-spaced) frequency table and only interpolates gain.
 		// ====================================================================================
-		int nBands;
-		GraphicEqGetNumBands(hp_graphicEq, &nBands);
+		int nBands = 0;
+
+		if (GraphicEqGetNumBands(
+		        hp_graphicEq, &nBands) != OKAY)
+			return(NOT_OKAY);
+
+		if (nBands < 1 || nBands > 31 ||
+		    graphic_eq_num_bands < 2 ||
+		    graphic_eq_num_bands > 31)
+			return(NOT_OKAY);
 		// ---------------------------------------------------------- Dimension arrays more than max bands number (31)
 		realtype r_boost_cut_original[35];
 		realtype r_boost_cut_interpolated[35];

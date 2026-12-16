@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace cosmic_audio_fx {
 
@@ -39,7 +40,24 @@ public:
     bool setEffect(Effect effect, float value);
     float getEffect(Effect effect);
 
+    struct EqualizerBand {
+        int index;
+        float frequency;
+        float gain;
+        float minFrequency;
+        float maxFrequency;
+    };
+
+    struct EqualizerState {
+        std::vector<EqualizerBand> bands;
+        float balance;
+        float masterGain;
+        float filterQ;
+        float volumeLeveling;
+    };
+
     int equalizerBandCount();
+    EqualizerState getEqualizerState();
 
     bool loadPreset(const std::wstring& path);
     DfxPreset getPresetInfo(const std::wstring& path);

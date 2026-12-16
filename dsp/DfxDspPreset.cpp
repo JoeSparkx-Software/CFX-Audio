@@ -69,7 +69,11 @@ int DfxDspPrivate::loadPreset(std::wstring preset_file_full_path)
 
 	/* Store the vals settings into the global state info */
 	if (getStateInfoFromVals(new_vals_hdl, true) != OKAY)
+	{
+		valsFreeUp(&new_vals_hdl);
+		update_from_registry_ = true;
 		return(NOT_OKAY);
+	}
 
 	/* Store the preset num in the registry */
 	// SHOULD LET JUCE REMEMBER CURRENT PRESET SELECTION
@@ -361,41 +365,42 @@ int DfxDspPrivate::createValsFromStateInfo(wchar_t *preset_name, PT_HANDLE **hpp
 	return(OKAY);
 }
 
-DfxPreset DfxDspPrivate::getPresetInfo(std::wstring preset_file_full_path)
+DfxPreset DfxDspPrivate::getPresetInfo(
+    std::wstring preset_file_full_path)
 {
-	DfxPreset dfx_preset;
-	PT_HANDLE *vals_hdl;
-	wchar_t *wcp_comment;
+    DfxPreset preset;
+    preset.full_path = preset_file_full_path;
 
-	dfx_preset.full_path = preset_file_full_path;
+    if (preset_file_full_path.empty())
+        return preset;
 
-	// Read the file
-	if (valsRead(&preset_file_full_path[0], IS_FALSE, NULL, &vals_hdl) != OKAY)
-	{
-	}
+    PT_HANDLE* vals_hdl = nullptr;
+    wchar_t* comment = nullptr;
 
-	if (vals_hdl == NULL)
-	{
-	}
+    if (valsRead(
+            &preset_file_full_path[0],
+            IS_FALSE,
+            NULL,
+            &vals_hdl) != OKAY ||
+        vals_hdl == nullptr)
+    {
+        if (vals_hdl)
+            valsFreeUp(&vals_hdl);
 
-	/* Get the comment */
-	if (valsGetComment(vals_hdl, &wcp_comment) != OKAY)
-	{
-	}
-	if (wcp_comment != NULL)
-	{
-		dfx_preset.name = wcp_comment;
-		//swprintf(wcp_line_str, L"%ls", wcp_comment);
-	}
+        return preset;
+    }
 
-	// Free up the vals handle 
-	if (valsFreeUp(&vals_hdl) != OKAY)
-	{
-	}
+    if (valsGetComment(vals_hdl, &comment) == OKAY &&
+        comment != nullptr)
+    {
+        preset.name = comment;
+    }
 
-	return dfx_preset;
+    valsFreeUp(&vals_hdl);
 
+    return preset;
 }
+
 
 /*
 int dfxg_DlgPresetInit(PT_HANDLE *hp_dfxg, HWND hDlg)

@@ -100,6 +100,43 @@ int CosmicAudioEngine::equalizerBandCount()
     return dsp_.getNumEqBands();
 }
 
+CosmicAudioEngine::EqualizerState
+CosmicAudioEngine::getEqualizerState()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    EqualizerState state{};
+
+    const int count = dsp_.getNumEqBands();
+
+    if (count < 1 || count > 31)
+        throw std::runtime_error("Invalid EQ band count");
+
+    state.bands.reserve(count);
+
+    for (int i = 0; i < count; ++i) {
+        EqualizerBand band{};
+
+        band.index = i;
+        band.frequency = dsp_.getEqBandFrequency(i);
+        band.gain = dsp_.getEqBandBoostCut(i);
+
+        dsp_.getEqBandFrequencyRange(
+            i,
+            &band.minFrequency,
+            &band.maxFrequency);
+
+        state.bands.push_back(band);
+    }
+
+    state.balance = dsp_.getBalance();
+    state.masterGain = dsp_.getMasterGain();
+    state.filterQ = dsp_.getFilterQ();
+    state.volumeLeveling = dsp_.getVolumeLeveling();
+
+    return state;
+}
+
 bool CosmicAudioEngine::loadPreset(const std::wstring& path)
 {
     if (path.empty())
