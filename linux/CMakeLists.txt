@@ -264,3 +264,29 @@ target_link_libraries(cafx_audio_runner PRIVATE
 target_compile_definitions(cafx_audio_runner PRIVATE
     CAFX_FACTORY_PRESET_DIR="${REPO_ROOT}/assets/presets/factory"
 )
+
+# Automated local IPC integration tests
+add_executable(cafx_ipc_smoke
+    ${REPO_ROOT}/tests/native/ipc_smoke.cpp
+)
+
+target_link_libraries(cafx_ipc_smoke PRIVATE
+    CosmicAudioControl
+    Threads::Threads
+)
+
+target_compile_options(cafx_ipc_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME ipc_smoke
+    COMMAND bash
+        ${REPO_ROOT}/tests/native/run_ipc_test.sh
+        $<TARGET_FILE:cafx_ipc_smoke>
+        ${REPO_ROOT}/assets/presets/factory
+)
+
+set_tests_properties(ipc_smoke PROPERTIES
+    TIMEOUT 30
+)
