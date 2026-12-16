@@ -317,3 +317,28 @@ add_test(
 set_tests_properties(cli_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Writable equalizer controls
+add_executable(cafx_eq_smoke
+    ${REPO_ROOT}/tests/native/eq_smoke.cpp
+)
+
+target_link_libraries(cafx_eq_smoke PRIVATE
+    CosmicAudioEngine
+)
+
+target_compile_options(cafx_eq_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME eq_smoke
+    COMMAND bash
+        ${REPO_ROOT}/tests/native/run_ipc_test.sh
+        $<TARGET_FILE:cafx_eq_smoke>
+        ${REPO_ROOT}/assets/presets/factory/1.fac
+)
+
+set_tests_properties(eq_smoke PROPERTIES
+    TIMEOUT 30
+)

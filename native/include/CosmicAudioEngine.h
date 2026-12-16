@@ -8,6 +8,7 @@
 #include <mutex>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace cosmic_audio_fx {
 
@@ -58,6 +59,19 @@ public:
 
     int equalizerBandCount();
     EqualizerState getEqualizerState();
+
+    bool setEqualizerBandCount(int count);
+
+    bool setEqualizerBandGains(
+        const std::vector<std::pair<int, float>>& gains);
+
+    bool setEqualizerBandFrequencies(
+        const std::vector<std::pair<int, float>>& frequencies);
+
+    bool setBalance(float value);
+    bool setMasterGain(float value);
+    bool setFilterQ(float value);
+    bool setVolumeLeveling(float value);
 
     bool loadPreset(const std::wstring& path);
     DfxPreset getPresetInfo(const std::wstring& path);

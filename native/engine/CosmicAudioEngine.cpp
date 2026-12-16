@@ -137,6 +137,161 @@ CosmicAudioEngine::getEqualizerState()
     return state;
 }
 
+bool CosmicAudioEngine::setEqualizerBandCount(int count)
+{
+    switch (count) {
+        case 5:
+        case 10:
+        case 15:
+        case 20:
+        case 31:
+            break;
+
+        default:
+            return false;
+    }
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    dsp_.setNumBands(count);
+
+    return dsp_.getNumEqBands() == count;
+}
+
+bool CosmicAudioEngine::setEqualizerBandGains(
+    const std::vector<std::pair<int, float>>& gains)
+{
+    if (gains.empty())
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const int count = dsp_.getNumEqBands();
+
+    if (count < 1 || count > 31)
+        return false;
+
+    std::array<bool, 31> seen{};
+
+    for (const auto& [index, gain] : gains) {
+        if (index < 0 || index >= count ||
+            !std::isfinite(gain) ||
+            gain < -12.0f || gain > 12.0f)
+        {
+            return false;
+        }
+
+        if (seen[index])
+            return false;
+
+        seen[index] = true;
+    }
+
+    for (const auto& [index, gain] : gains)
+        dsp_.setEqBandBoostCut(index, gain);
+
+    return true;
+}
+
+bool CosmicAudioEngine::setEqualizerBandFrequencies(
+    const std::vector<std::pair<int, float>>& frequencies)
+{
+    if (frequencies.empty())
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const int count = dsp_.getNumEqBands();
+
+    if (count < 1 || count > 31)
+        return false;
+
+    std::array<bool, 31> seen{};
+
+    for (const auto& [index, frequency] : frequencies) {
+        if (index < 0 || index >= count ||
+            !std::isfinite(frequency))
+        {
+            return false;
+        }
+
+        if (seen[index])
+            return false;
+
+        seen[index] = true;
+
+        float minimum = 0.0f;
+        float maximum = 0.0f;
+
+        dsp_.getEqBandFrequencyRange(
+            index, &minimum, &maximum);
+
+        if (!std::isfinite(minimum) ||
+            !std::isfinite(maximum) ||
+            minimum <= 0.0f ||
+            maximum < minimum ||
+            frequency < minimum ||
+            frequency > maximum)
+        {
+            return false;
+        }
+    }
+
+    for (const auto& [index, frequency] : frequencies)
+        dsp_.setEqBandFrequency(index, frequency);
+
+    return true;
+}
+
+bool CosmicAudioEngine::setBalance(float value)
+{
+    if (!std::isfinite(value) ||
+        value < -20.0f || value > 20.0f)
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    dsp_.setBalance(std::round(value));
+
+    return true;
+}
+
+bool CosmicAudioEngine::setMasterGain(float value)
+{
+    if (!std::isfinite(value) ||
+        value < -20.0f || value > 20.0f)
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    dsp_.setMasterGain(std::round(value));
+
+    return true;
+}
+
+bool CosmicAudioEngine::setFilterQ(float value)
+{
+    if (!std::isfinite(value) ||
+        value < 1.0f || value > 3.0f)
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    dsp_.setFilterQ(std::round(value * 2.0f) / 2.0f);
+
+    return true;
+}
+
+bool CosmicAudioEngine::setVolumeLeveling(float value)
+{
+    if (!std::isfinite(value) ||
+        value < 0.0f || value > 4.0f)
+        return false;
+
+    std::lock_guard<std::mutex> lock(mutex_);
+    dsp_.setVolumeLeveling(
+        std::round(value * 2.0f) / 2.0f);
+
+    return true;
+}
+
 bool CosmicAudioEngine::loadPreset(const std::wstring& path)
 {
     if (path.empty())
