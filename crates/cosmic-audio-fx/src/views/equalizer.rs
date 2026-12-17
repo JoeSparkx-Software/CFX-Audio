@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+mod geometry;
+mod graph;
+
 use crate::app::App;
 use crate::message::Message;
 
@@ -7,8 +10,10 @@ use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
+use graph::{Band, EqualizerGraph};
+
 pub fn view(app: &App) -> Element<'_, Message> {
-    let content = widget::column::with_capacity(3)
+    let content = widget::column::with_capacity(2)
         .spacing(8)
         .padding(10)
         .width(Length::Fill);
@@ -30,12 +35,22 @@ pub fn view(app: &App) -> Element<'_, Message> {
         )
         .push(widget::text::body(format!("{} bands", status.equalizer.num_bands)).size(12));
 
-    let graph =
-        widget::container(widget::text::body("Interactive equalizer in development").size(12))
-            .width(Length::Fill)
-            .height(Length::Fixed(190.0))
-            .align_x(Alignment::Center)
-            .align_y(Alignment::Center);
+    let bands = status
+        .equalizer
+        .bands
+        .iter()
+        .map(|band| Band {
+            frequency: band.frequency,
+            gain: band.gain,
+        })
+        .collect();
+
+    let graph = widget::Canvas::new(EqualizerGraph {
+        bands,
+        enabled: status.power,
+    })
+    .width(Length::Fill)
+    .height(Length::Fixed(190.0));
 
     content.push(heading).push(graph).into()
 }
