@@ -2,6 +2,7 @@
 
 use crate::app::App;
 use crate::message::Message;
+use crate::theme;
 
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
@@ -17,12 +18,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let content = widget::column::with_capacity(2)
         .spacing(8)
         .align_x(Alignment::Center)
-        .push(widget::text::title3("Audio Spectrum"))
+        .push(widget::text::title3("Audio Spectrum").size(16))
         .push(widget::text::body(description));
 
     widget::container(content)
+        .class(theme::panel_style())
         .width(Length::Fill)
-        .height(Length::Fixed(120.0))
+        .height(Length::Fixed(100.0))
         .align_x(Alignment::Center)
         .align_y(Alignment::Center)
         .into()

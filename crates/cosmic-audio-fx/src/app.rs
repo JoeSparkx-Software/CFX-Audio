@@ -47,6 +47,14 @@ impl cosmic::Application for App {
 
     const APP_ID: &'static str = "io.github.JoeSparkx_Software.CosmicAudioFX";
 
+    fn header_start(&self) -> Vec<Element<'_, Message>> {
+        let logo = cosmic::widget::icon::from_svg_bytes(
+            include_bytes!("../../../assets/icons/cosmic-audio-fx.svg").as_slice(),
+        );
+
+        vec![cosmic::widget::icon(logo).size(28).into()]
+    }
+
     fn core(&self) -> &Core {
         &self.core
     }
@@ -163,7 +171,9 @@ impl cosmic::Application for App {
                 Task::none()
             }
 
-            Message::SelectPreset(name) if !self.busy => {
+            Message::SelectPreset(name)
+                if !self.busy && self.presets.iter().any(|p| p.name == name) =>
+            {
                 self.pending_effects = [None; 5];
 
                 self.execute(Operation::Preset(name))

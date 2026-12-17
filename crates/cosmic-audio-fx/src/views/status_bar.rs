@@ -37,8 +37,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
 
     widget::row::with_capacity(5)
-        .spacing(16)
-        .padding(8)
+        .spacing(12)
+        .padding(4)
         .align_y(Alignment::Center)
         .width(Length::Fill)
         .push(widget::text::body(enhancement))

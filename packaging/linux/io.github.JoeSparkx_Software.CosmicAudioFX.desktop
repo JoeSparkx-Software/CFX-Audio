@@ -1,0 +1,12 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Cosmic Audio FX
+GenericName=Audio Enhancement
+Comment=System-wide audio enhancement and equalizer for Linux
+Exec=cosmic-audio-fx
+Icon=io.github.JoeSparkx_Software.CosmicAudioFX
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=Audio;Sound;Equalizer;DSP;PipeWire;FxSound;
+StartupNotify=true

@@ -2,6 +2,7 @@
 
 use crate::app::App;
 use crate::message::Message;
+use crate::theme;
 
 use cosmic::iced::Length;
 use cosmic::prelude::*;
@@ -11,7 +12,7 @@ use cosmic_audio_core::Effect;
 
 pub fn view(app: &App) -> Element<'_, Message> {
     let mut content = widget::column::with_capacity(10)
-        .spacing(8)
+        .spacing(2)
         .width(Length::Fill);
 
     let enabled = app.status.as_ref().is_some_and(|status| status.power);
@@ -21,9 +22,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
         content = content.push(
             widget::row::with_capacity(2)
-                .spacing(12)
-                .push(widget::text::body(effect.label()).width(Length::Fill))
-                .push(widget::text::body(format!("{:.0}%", value * 10.0))),
+                .spacing(8)
+                .push(
+                    widget::text::body(effect.label())
+                        .size(12)
+                        .width(Length::Fill),
+                )
+                .push(widget::text::body(format!("{:.0}%", value * 10.0)).size(12)),
         );
 
         if enabled {
@@ -32,10 +37,16 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     Message::EffectChanged(effect, value)
                 })
                 .step(0.1_f32)
+                .height(18)
+                .class(theme::slider_style())
                 .width(Length::Fill),
             );
         } else {
-            content = content.push(widget::text::body("Bypassed").size(11));
+            content = content.push(
+                widget::container(widget::text::body("Bypassed").size(11))
+                    .height(18)
+                    .width(Length::Fill),
+            );
         }
     }
 

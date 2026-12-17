@@ -9,6 +9,7 @@ mod visualizer;
 
 use crate::app::App;
 use crate::message::Message;
+use crate::theme;
 
 use cosmic::iced::Length;
 use cosmic::prelude::*;
@@ -20,8 +21,8 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     }
 
     let mut content = widget::column::with_capacity(8)
-        .spacing(10)
-        .padding(12)
+        .spacing(8)
+        .padding(8)
         .width(Length::Fill)
         .push(toolbar::view(app))
         .push(visualizer::view(app));
@@ -31,10 +32,10 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     }
 
     let mut effect_panel = widget::column::with_capacity(2)
-        .spacing(10)
+        .spacing(8)
         .padding(8)
-        .width(Length::Fixed(210.0))
-        .push(widget::text::title3("Audio Effects"));
+        .width(Length::Fixed(200.0))
+        .push(widget::text::title3("Audio Effects").size(16));
 
     if app.status.is_some() {
         effect_panel = effect_panel.push(effects::view(app));
@@ -43,10 +44,14 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     }
 
     let main_panels = widget::row::with_capacity(2)
-        .spacing(10)
+        .spacing(8)
         .width(Length::Fill)
-        .push(effect_panel)
-        .push(equalizer::view(app));
+        .push(widget::container(effect_panel).class(theme::panel_style()))
+        .push(
+            widget::container(equalizer::view(app))
+                .width(Length::Fill)
+                .class(theme::panel_style()),
+        );
 
     content = content.push(main_panels);
 

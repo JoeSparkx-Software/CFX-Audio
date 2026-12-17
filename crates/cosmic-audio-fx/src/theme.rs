@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use cosmic::cosmic_theme::{
+    Density, ThemeBuilder,
+    palette::{Srgb, Srgba},
+};
+
+use cosmic::Theme;
+use cosmic::iced::{Background, Border, Color};
+use cosmic::widget::{container, slider};
+
+use std::rc::Rc;
+use std::sync::Arc;
+
+// Cosmic Audio FX design tokens.
+
+pub const BACKGROUND: Color = Color::from_rgb(14.0 / 255.0, 19.0 / 255.0, 28.0 / 255.0);
+
+pub const PANEL: Color = Color::from_rgb(22.0 / 255.0, 29.0 / 255.0, 41.0 / 255.0);
+
+pub const BORDER: Color = Color::from_rgb(52.0 / 255.0, 62.0 / 255.0, 80.0 / 255.0);
+
+pub const MAGENTA: Color = Color::from_rgb(237.0 / 255.0, 101.0 / 255.0, 176.0 / 255.0);
+
+pub const CYAN: Color = Color::from_rgb(86.0 / 255.0, 230.0 / 255.0, 1.0);
+
+pub const TEXT: Color = Color::from_rgb(232.0 / 255.0, 236.0 / 255.0, 245.0 / 255.0);
+
+pub const MUTED: Color = Color::from_rgb(119.0 / 255.0, 129.0 / 255.0, 148.0 / 255.0);
+
+pub const TRACK: Color = Color::from_rgb(57.0 / 255.0, 66.0 / 255.0, 84.0 / 255.0);
+
+pub const PANEL_RADIUS: f32 = 8.0;
+
+fn rgb(color: Color) -> Srgb {
+    Srgb::new(color.r, color.g, color.b)
+}
+
+fn rgba(color: Color) -> Srgba {
+    Srgba::new(color.r, color.g, color.b, color.a)
+}
+
+pub fn application_theme() -> Theme {
+    let mut theme = ThemeBuilder::dark()
+        .bg_color(rgba(BACKGROUND))
+        .primary_container_bg(rgba(PANEL))
+        .accent(rgb(MAGENTA))
+        .success(rgb(CYAN))
+        .neutral_tint(rgb(TRACK))
+        .spacing(Density::Compact.into())
+        .build();
+
+    theme.name = "Cosmic Audio FX".into();
+
+    Theme::custom(Arc::new(theme))
+}
+
+pub fn panel_style<'a>() -> cosmic::theme::Container<'a> {
+    cosmic::theme::Container::custom(|_| container::Style {
+        background: Some(Background::Color(PANEL)),
+        text_color: Some(TEXT),
+        icon_color: Some(TEXT),
+
+        border: Border {
+            color: BORDER,
+            width: 1.0,
+            radius: PANEL_RADIUS.into(),
+        },
+
+        ..Default::default()
+    })
+}
+
+pub fn slider_style() -> cosmic::theme::iced::Slider {
+    cosmic::theme::iced::Slider::Custom {
+        active: Rc::new(|_| slider_appearance(MAGENTA)),
+        hovered: Rc::new(|_| slider_appearance(Color::from_rgb(1.0, 0.55, 0.78))),
+        dragging: Rc::new(|_| slider_appearance(CYAN)),
+    }
+}
+
+fn slider_appearance(accent: Color) -> slider::Style {
+    slider::Style {
+        rail: slider::Rail {
+            backgrounds: (Background::Color(accent), Background::Color(TRACK)),
+
+            border: Border {
+                radius: 2.0.into(),
+                ..Default::default()
+            },
+
+            width: 3.0,
+        },
+
+        handle: slider::Handle {
+            shape: slider::HandleShape::Rectangle {
+                height: 12,
+                width: 12,
+                border_radius: 6.0.into(),
+            },
+
+            background: Background::Color(accent),
+            border_color: PANEL,
+            border_width: 1.0,
+        },
+
+        breakpoint: slider::Breakpoint { color: TEXT },
+    }
+}
+
+pub fn power_style<'a>(enabled: bool) -> cosmic::theme::Container<'a> {
+    cosmic::theme::Container::custom(move |_| {
+        let color = if enabled { CYAN } else { MUTED };
+
+        container::Style {
+            icon_color: Some(color),
+            text_color: Some(color),
+
+            border: Border {
+                color,
+                width: 1.0,
+                radius: 8.0.into(),
+            },
+
+            ..Default::default()
+        }
+    })
+}
+
+pub fn control_style<'a>() -> cosmic::theme::Container<'a> {
+    cosmic::theme::Container::custom(|_| container::Style {
+        background: Some(Background::Color(PANEL)),
+        text_color: Some(TEXT),
+        icon_color: Some(TEXT),
+
+        border: Border {
+            color: BORDER,
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+
+        ..Default::default()
+    })
+}

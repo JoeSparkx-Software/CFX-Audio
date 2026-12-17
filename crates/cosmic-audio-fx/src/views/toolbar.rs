@@ -2,8 +2,9 @@
 
 use crate::app::App;
 use crate::message::Message;
+use crate::theme;
 
-use cosmic::iced::Length;
+use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
 use cosmic::widget;
 
@@ -14,24 +15,22 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .map(|preset| preset.name.clone())
         .collect();
 
+    let mut labels = vec!["Custom".to_string()];
+    labels.extend(names.iter().cloned());
+
     let selected = app
         .status
         .as_ref()
         .and_then(|status| status.preset.as_ref())
-        .and_then(|name| names.iter().position(|item| item == name));
+        .and_then(|name| labels.iter().position(|item| item == name))
+        .unwrap_or(0);
 
     let preset_control: Element<'_, Message> = if names.is_empty() {
-        widget::text::body(
-            selected
-                .and_then(|index| names.get(index))
-                .cloned()
-                .unwrap_or_else(|| "Unavailable".into()),
-        )
-        .into()
+        widget::text::body("Unavailable").size(12).into()
     } else {
-        let options = names.clone();
+        let options = labels.clone();
 
-        widget::dropdown(names, selected, move |index| {
+        widget::dropdown(labels, Some(selected), move |index| {
             Message::SelectPreset(options[index].clone())
         })
         .width(Length::Fill)
@@ -39,16 +38,39 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
 
     let preset_column = widget::column::with_capacity(2)
-        .spacing(6)
+        .spacing(3)
         .width(Length::Fill)
-        .push(widget::text::body("Preset"))
-        .push(preset_control);
+        .push(widget::text::body("Preset").size(12))
+        .push(
+            widget::container(preset_control)
+                .width(Length::Fill)
+                .height(Length::Fixed(32.0))
+                .align_y(Alignment::Center)
+                .padding([0, 8])
+                .class(theme::control_style()),
+        );
+
+    let output_content = widget::row::with_capacity(2)
+        .align_y(Alignment::Center)
+        .spacing(8)
+        .push(
+            widget::text::body("Output unavailable")
+                .size(12)
+                .width(Length::Fill),
+        );
 
     let output_column = widget::column::with_capacity(2)
-        .spacing(6)
+        .spacing(3)
         .width(Length::Fill)
-        .push(widget::text::body("Output device"))
-        .push(widget::text::body("Device selection not yet available"));
+        .push(widget::text::body("Output device").size(12))
+        .push(
+            widget::container(output_content)
+                .width(Length::Fill)
+                .height(Length::Fixed(32.0))
+                .align_y(Alignment::Center)
+                .padding([0, 8])
+                .class(theme::control_style()),
+        );
 
     let enabled = app.status.as_ref().is_some_and(|status| status.power);
 
@@ -59,25 +81,24 @@ pub fn view(app: &App) -> Element<'_, Message> {
     };
 
     let power = widget::button::icon(widget::icon::from_name("system-shutdown-symbolic"))
-        .icon_size(24)
-        .selected(enabled)
+        .icon_size(22)
         .name(power_label)
         .tooltip(power_label)
         .on_press_maybe(app.status.as_ref().map(|_| Message::TogglePower));
 
     let settings = widget::button::icon(widget::icon::from_name("open-menu-symbolic"))
-        .icon_size(24)
+        .icon_size(22)
         .name("Settings")
         .tooltip("Settings")
         .on_press(Message::OpenSettings);
 
     widget::row::with_capacity(4)
-        .spacing(12)
-        .align_y(cosmic::iced::Alignment::Center)
+        .spacing(10)
+        .align_y(Alignment::End)
         .width(Length::Fill)
         .push(preset_column)
         .push(output_column)
-        .push(power)
+        .push(widget::container(power).class(theme::power_style(enabled)))
         .push(settings)
         .into()
 }
