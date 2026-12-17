@@ -342,3 +342,37 @@ add_test(
 set_tests_properties(eq_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Independent native spectrum analyzer
+add_library(CosmicSpectrum STATIC
+    ${REPO_ROOT}/native/engine/SpectrumAnalyzer.cpp
+)
+
+target_include_directories(CosmicSpectrum PUBLIC
+    ${REPO_ROOT}/native/include
+)
+
+target_compile_options(CosmicSpectrum PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_executable(cafx_spectrum_smoke
+    ${REPO_ROOT}/tests/native/spectrum_smoke.cpp
+)
+
+target_link_libraries(cafx_spectrum_smoke PRIVATE
+    CosmicSpectrum
+)
+
+target_compile_options(cafx_spectrum_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME spectrum_smoke
+    COMMAND cafx_spectrum_smoke
+)
+
+set_tests_properties(spectrum_smoke PROPERTIES
+    TIMEOUT 30
+)
