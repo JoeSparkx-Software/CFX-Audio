@@ -412,13 +412,9 @@ int PT_DECLSPEC GraphicEqReSetAllBandFreqs(PT_HANDLE *hp_GraphicEq, realtype r_m
 		//cast_handle->max_band_freq = 16000;
 		//cast_handle->min_band_freq = 25;
 		//cast_handle->num_bands = 15;
-		// ---------------------------------------------- ISO 20 Bands (Q = 2.82774258)
-		// 20, 31.5, 40, 63, 80, 125, 160, 250, 315, 500, 
-		// 630, 1000, 1250, 2000, 2500, 4000, 5000, 8000, 10000, 16000
-		//cast_handle->max_band_freq = 16000;
-		//cast_handle->min_band_freq = 20;
-		//cast_handle->num_bands = 20;
-		// ---------------------------------------------- ISO 31 Bands (Q = 4.33336544)
+		// ---------------------------------------------- 20 Bands
+        // Cosmic Audio FX: logarithmic spacing from 20Hz to 16000Hz.
+        // ---------------------------------------------- ISO 31 Bands (Q = 4.33336544)
 		// 20, 25, 31.5 40, 50, 63, 80, 100, 125, 160, 
 		// 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
 		// 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000
@@ -466,18 +462,36 @@ int PT_DECLSPEC GraphicEqReSetAllBandFreqs(PT_HANDLE *hp_GraphicEq, realtype r_m
 			}
 		}
 		else if (cast_handle->num_bands == 20)
-		{
-			cast_handle->max_band_freq = 16000;
-			cast_handle->min_band_freq = 20;
-			realtype fCenter[] = {  20.0f,   31.5f,   40.0f,   63.0f,   80.0f,  125.0f,  160.0f,  250.0f,  315.0f,  500.0f, 
-								   630.0f, 1000.0f, 1250.0f, 2000.0f, 2500.0f, 4000.0f, 5000.0f, 8000.0f, 10000.0f, 16000.0f };
-			for (int i = 0; i < cast_handle->num_bands; i++)
-			{
-				if (GraphicEqSetBandFreq(hp_GraphicEq, (i + 1), fCenter[i]) != OKAY)
-					return(NOT_OKAY);
-			}
-		}
-		else if (cast_handle->num_bands == 31)
+        {
+            // Cosmic Audio FX: uniform logarithmic spacing.
+            cast_handle->min_band_freq = 20.0f;
+            cast_handle->max_band_freq = 16000.0f;
+
+            const double ratio =
+                (double)cast_handle->max_band_freq /
+                (double)cast_handle->min_band_freq;
+
+            for (int i = 0; i < cast_handle->num_bands; i++)
+            {
+                const double position =
+                    (double)i /
+                    (double)(cast_handle->num_bands - 1);
+
+                const realtype frequency = (realtype)(
+                    cast_handle->min_band_freq *
+                    pow(ratio, position)
+                );
+
+                if (GraphicEqSetBandFreq(
+                        hp_GraphicEq,
+                        i + 1,
+                        frequency) != OKAY)
+                {
+                    return(NOT_OKAY);
+                }
+            }
+        }
+        else if (cast_handle->num_bands == 31)
 		{
 			cast_handle->max_band_freq = 20000;
 			cast_handle->min_band_freq = 20;

@@ -48,6 +48,7 @@ void printHelp()
         "  cosmic-audio-fx "
             "--set_effect=\"bass:8,clarity:5\"\n"
         "  cosmic-audio-fx --num_bands=5|10|15|20|31\n"
+        "  cosmic-audio-fx --reset_eq\n"
         "  cosmic-audio-fx --set_band_gain=\"0:3,1:-2\"\n"
         "  cosmic-audio-fx --set_band_freq=\"0:25\"\n"
         "  cosmic-audio-fx --balance=0\n"
@@ -236,6 +237,9 @@ Json makeRequest(const std::string& argument)
 
     if (argument == "--status") {
         request["method"] = "status.get";
+
+    } else if (argument == "--reset_eq") {
+        request["method"] = "eq.reset";
 
     } else if (argument == "--list-presets") {
         request["method"] = "preset.list";

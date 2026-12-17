@@ -135,6 +135,10 @@ impl AudioClient {
         )
     }
 
+    pub fn reset_equalizer(&self) -> Result<(), AudioError> {
+        self.command("eq.reset", json!({}))
+    }
+
     pub fn set_resolution(&self, resolution: EqualizerResolution) -> Result<(), AudioError> {
         self.command(
             "eq.count.set",

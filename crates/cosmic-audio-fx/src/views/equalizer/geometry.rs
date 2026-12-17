@@ -12,7 +12,6 @@ pub fn frequency_to_position(frequency: f32) -> f32 {
     (frequency / MIN_FREQUENCY).ln() / (MAX_FREQUENCY / MIN_FREQUENCY).ln()
 }
 
-#[allow(dead_code)]
 pub fn position_to_frequency(position: f32) -> f32 {
     MIN_FREQUENCY * (MAX_FREQUENCY / MIN_FREQUENCY).powf(position.clamp(0.0, 1.0))
 }

@@ -100,6 +100,7 @@ public:
 	float getFilterQ();
 	void setFilterQ(float q_multiplier);
 	void setNumBands(int num_bands);
+	bool resetEqualizerBands();
     float getEqBandFrequency(int band_num);
     void setEqBandFrequency(int band_num, float freq);
     void getEqBandFrequencyRange(int band_num, float* min_freq, float* max_freq);

@@ -18,6 +18,8 @@ pub enum Message {
     SelectPreset(String),
     EffectChanged(Effect, f32),
     EqualizerGainChanged(usize, usize, f32),
+    EqualizerBandChanged(usize, usize, f32, f32),
+    EqualizerResolutionChanged(usize),
     EqualizerRedraw,
     ResetEqualizer,
     Loaded(Result<Snapshot, String>),

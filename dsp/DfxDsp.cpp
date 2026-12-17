@@ -166,6 +166,11 @@ void DfxDsp::setFilterQ(float q_multiplier)
 	data_->setFilterQ(q_multiplier);
 }
 
+bool DfxDsp::resetEqualizerBands()
+{
+    return data_->resetEqualizerBands();
+}
+
 void DfxDsp::setNumBands(int num_bands)
 {
 	data_->setNumBands(num_bands);

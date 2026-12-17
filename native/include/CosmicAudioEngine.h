@@ -61,6 +61,7 @@ public:
     EqualizerState getEqualizerState();
 
     bool setEqualizerBandCount(int count);
+    bool resetEqualizer();
 
     bool setEqualizerBandGains(
         const std::vector<std::pair<int, float>>& gains);

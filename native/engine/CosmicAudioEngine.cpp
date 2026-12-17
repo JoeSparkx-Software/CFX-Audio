@@ -137,6 +137,21 @@ CosmicAudioEngine::getEqualizerState()
     return state;
 }
 
+bool CosmicAudioEngine::resetEqualizer()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const int count = dsp_.getNumEqBands();
+
+    if (count != 5 && count != 10 && count != 15 &&
+        count != 20 && count != 31)
+    {
+        return false;
+    }
+
+    return dsp_.resetEqualizerBands();
+}
+
 bool CosmicAudioEngine::setEqualizerBandCount(int count)
 {
     switch (count) {

@@ -2,10 +2,11 @@
 
 use super::geometry::{frequency_to_position, gain_to_position};
 
-use super::geometry::position_to_gain;
+use super::geometry::{position_to_frequency, position_to_gain};
 use crate::message::Message;
 use crate::theme;
 use cosmic::widget::canvas::{Action, Event};
+use std::time::{Duration, Instant};
 
 use cosmic::iced::{Color, Pixels, Point, Rectangle, mouse};
 
@@ -18,6 +19,8 @@ pub struct Band {
     pub index: usize,
     pub frequency: f32,
     pub gain: f32,
+    pub min_frequency: f32,
+    pub max_frequency: f32,
 }
 
 pub struct EqualizerGraph {
@@ -43,6 +46,8 @@ fn frequency_label(frequency: f32) -> String {
 pub struct GraphState {
     hovered: Option<usize>,
     dragging: Option<(usize, usize)>,
+    drag_offset: (f32, f32),
+    last_click: Option<(usize, Instant, Point)>,
 }
 
 impl EqualizerGraph {
@@ -109,21 +114,65 @@ impl Program<Message, Theme, Renderer> for EqualizerGraph {
 
                 let index = self.hit_test(position, bounds)?;
 
-                state.dragging = Some((index, self.bands.len()));
+                let now = Instant::now();
+
+                let double_click = state.last_click.is_some_and(|(previous, time, point)| {
+                    previous == index
+                        && now.duration_since(time) <= Duration::from_millis(350)
+                        && (position.x - point.x).powi(2) + (position.y - point.y).powi(2) <= 36.0
+                });
+
                 state.hovered = Some(index);
+
+                if double_click {
+                    state.dragging = None;
+                    state.last_click = None;
+
+                    return Some(
+                        Action::publish(Message::EqualizerGainChanged(
+                            self.bands.len(),
+                            index,
+                            0.0,
+                        ))
+                        .and_capture(),
+                    );
+                }
+
+                state.last_click = Some((index, now, position));
+
+                let band = self.bands.iter().find(|band| band.index == index)?;
+
+                let point = self.band_position(band, bounds);
+
+                state.drag_offset = (point.x - position.x, point.y - position.y);
+
+                state.dragging = Some((index, self.bands.len()));
 
                 Some(Action::publish(Message::EqualizerRedraw).and_capture())
             }
 
             Event::Mouse(mouse::Event::CursorMoved { position }) => {
                 if let Some((index, count)) = state.dragging {
-                    let local = Point::new(position.x - bounds.x, position.y - bounds.y);
+                    let local = Point::new(
+                        position.x - bounds.x + state.drag_offset.0,
+                        position.y - bounds.y + state.drag_offset.1,
+                    );
+
+                    let band = self.bands.iter().find(|band| band.index == index)?;
+
+                    let width = (bounds.width - 48.0).max(1.0);
 
                     let gain = self.drag_gain(local, bounds);
 
+                    let frequency = position_to_frequency((local.x - 30.0) / width)
+                        .round()
+                        .clamp(band.min_frequency, band.max_frequency);
+
                     return Some(
-                        Action::publish(Message::EqualizerGainChanged(count, index, gain))
-                            .and_capture(),
+                        Action::publish(Message::EqualizerBandChanged(
+                            count, index, gain, frequency,
+                        ))
+                        .and_capture(),
                     );
                 }
 

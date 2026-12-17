@@ -7,7 +7,9 @@ use cosmic::app::Task;
 use cosmic::prelude::*;
 use cosmic::{Core, executor, iced};
 
-use cosmic_audio_core::{AudioClient, AudioError, AudioStatus, Effect, Preset};
+use cosmic_audio_core::{
+    AudioClient, AudioError, AudioStatus, Effect, EqualizerResolution, Preset,
+};
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -21,7 +23,13 @@ enum Operation {
     Power(bool),
     Preset(String),
     Effects(Vec<(Effect, f32)>),
-    EqualizerGains(usize, Vec<(usize, f32)>),
+    EqualizerBands {
+        count: usize,
+        gains: Vec<(usize, f32)>,
+        frequencies: Vec<(usize, f32)>,
+    },
+    EqualizerResolution(EqualizerResolution),
+    ResetEqualizer,
 }
 
 pub struct App {
@@ -40,6 +48,9 @@ pub struct App {
     pending_power: Option<bool>,
     pending_effects: [Option<f32>; 5],
     pending_eq_gains: BTreeMap<usize, f32>,
+    pending_eq_frequencies: BTreeMap<usize, f32>,
+    pending_eq_resolution: Option<EqualizerResolution>,
+    pending_eq_reset: bool,
     last_refresh: Instant,
 }
 
@@ -79,6 +90,9 @@ impl cosmic::Application for App {
             pending_power: None,
             pending_effects: [None; 5],
             pending_eq_gains: BTreeMap::new(),
+            pending_eq_frequencies: BTreeMap::new(),
+            pending_eq_resolution: None,
+            pending_eq_reset: false,
             last_refresh: Instant::now(),
         };
 
@@ -99,7 +113,10 @@ impl cosmic::Application for App {
         if !self.busy
             && (self.pending_power.is_some()
                 || self.pending_effects.iter().any(Option::is_some)
-                || !self.pending_eq_gains.is_empty())
+                || !self.pending_eq_gains.is_empty()
+                || !self.pending_eq_frequencies.is_empty()
+                || self.pending_eq_resolution.is_some()
+                || self.pending_eq_reset)
         {
             iced::time::every(UPDATE_INTERVAL).map(|_| Message::Tick)
         } else {
@@ -122,12 +139,17 @@ impl cosmic::Application for App {
 
                         if layout_changed || !snapshot.status.power {
                             self.pending_eq_gains.clear();
+                            self.pending_eq_frequencies.clear();
                         }
 
                         // Preserve newer edits over older IPC responses.
                         for band in &mut snapshot.status.equalizer.bands {
                             if let Some(gain) = self.pending_eq_gains.get(&band.index) {
                                 band.gain = *gain;
+                            }
+
+                            if let Some(frequency) = self.pending_eq_frequencies.get(&band.index) {
+                                band.frequency = *frequency;
                             }
                         }
 
@@ -139,6 +161,7 @@ impl cosmic::Application for App {
                         if !snapshot.status.power {
                             self.pending_effects = [None; 5];
                             self.pending_eq_gains.clear();
+                            self.pending_eq_frequencies.clear();
                         }
 
                         self.status = Some(snapshot.status);
@@ -151,8 +174,11 @@ impl cosmic::Application for App {
                         self.status = None;
                         self.presets.clear();
                         self.pending_power = None;
+                        self.pending_eq_resolution = None;
+                        self.pending_eq_reset = false;
                         self.pending_effects = [None; 5];
                         self.pending_eq_gains.clear();
+                        self.pending_eq_frequencies.clear();
                     }
                 }
 
@@ -184,6 +210,7 @@ impl cosmic::Application for App {
 
                     self.pending_effects = [None; 5];
                     self.pending_eq_gains.clear();
+                    self.pending_eq_frequencies.clear();
 
                     if self.busy {
                         self.pending_power = Some(desired);
@@ -201,11 +228,59 @@ impl cosmic::Application for App {
             {
                 self.pending_effects = [None; 5];
                 self.pending_eq_gains.clear();
+                self.pending_eq_frequencies.clear();
 
                 self.execute(Operation::Preset(name))
             }
 
             Message::EqualizerRedraw => Task::none(),
+
+            Message::EqualizerResolutionChanged(count) => {
+                if self.status.as_ref().is_some_and(|s| s.power)
+                    && let Some(resolution) = EqualizerResolution::ALL
+                        .into_iter()
+                        .find(|r| r.count() == count)
+                {
+                    self.pending_eq_gains.clear();
+                    self.pending_eq_frequencies.clear();
+                    self.pending_eq_resolution = Some(resolution);
+                }
+
+                Task::none()
+            }
+
+            Message::EqualizerBandChanged(count, index, gain, frequency) => {
+                if gain.is_finite()
+                    && frequency.is_finite()
+                    && (-12.0..=12.0).contains(&gain)
+                    && self.pending_eq_resolution.is_none()
+                    && let Some(status) = &mut self.status
+                    && status.power
+                    && status.equalizer.num_bands == count
+                    && let Some(band) = status
+                        .equalizer
+                        .bands
+                        .iter_mut()
+                        .find(|band| band.index == index)
+                    && band.min_frequency <= band.max_frequency
+                {
+                    let frequency = frequency.clamp(band.min_frequency, band.max_frequency);
+
+                    if (band.gain - gain).abs() >= 0.05 {
+                        band.gain = gain;
+                        self.pending_eq_gains.insert(index, gain);
+                    }
+
+                    if (band.frequency - frequency).abs() >= 0.05 {
+                        band.frequency = frequency;
+                        self.pending_eq_frequencies.insert(index, frequency);
+                    }
+
+                    status.modified = true;
+                }
+
+                Task::none()
+            }
 
             Message::EqualizerGainChanged(count, index, gain) => {
                 if gain.is_finite()
@@ -229,15 +304,10 @@ impl cosmic::Application for App {
             }
 
             Message::ResetEqualizer => {
-                if let Some(status) = &mut self.status
-                    && status.power
-                {
-                    for band in &mut status.equalizer.bands {
-                        band.gain = 0.0;
-                        self.pending_eq_gains.insert(band.index, 0.0);
-                    }
-
-                    status.modified = true;
+                if self.status.as_ref().is_some_and(|s| s.power) {
+                    self.pending_eq_gains.clear();
+                    self.pending_eq_frequencies.clear();
+                    self.pending_eq_reset = true;
                 }
 
                 Task::none()
@@ -291,17 +361,42 @@ impl App {
             return self.execute(Operation::Effects(changes));
         }
 
-        if !self.pending_eq_gains.is_empty()
+        if let Some(resolution) = self.pending_eq_resolution.take()
+            && self.status.as_ref().is_some_and(|s| s.power)
+        {
+            return self.execute(Operation::EqualizerResolution(resolution));
+        }
+
+        if self.pending_eq_reset {
+            self.pending_eq_reset = false;
+
+            if self.status.as_ref().is_some_and(|s| s.power) {
+                self.pending_eq_gains.clear();
+                self.pending_eq_frequencies.clear();
+
+                return self.execute(Operation::ResetEqualizer);
+            }
+        }
+
+        if (!self.pending_eq_gains.is_empty() || !self.pending_eq_frequencies.is_empty())
             && let Some(status) = &self.status
             && status.power
         {
             let count = status.equalizer.num_bands;
 
-            let changes = std::mem::take(&mut self.pending_eq_gains)
+            let gains = std::mem::take(&mut self.pending_eq_gains)
                 .into_iter()
                 .collect();
 
-            return self.execute(Operation::EqualizerGains(count, changes));
+            let frequencies = std::mem::take(&mut self.pending_eq_frequencies)
+                .into_iter()
+                .collect();
+
+            return self.execute(Operation::EqualizerBands {
+                count,
+                gains,
+                frequencies,
+            });
         }
 
         if self.last_refresh.elapsed() >= REFRESH_INTERVAL {
@@ -343,14 +438,30 @@ impl App {
                 client.set_effects(&changes)?;
             }
 
-            Operation::EqualizerGains(count, changes) => {
-                // Avoid applying stale indices after an external
-                // change in equalizer resolution.
+            Operation::EqualizerBands {
+                count,
+                gains,
+                frequencies,
+            } => {
                 let current = client.status()?;
 
                 if current.power && current.equalizer.num_bands == count {
-                    client.set_band_gains(&changes)?;
+                    if !frequencies.is_empty() {
+                        client.set_band_frequencies(&frequencies)?;
+                    }
+
+                    if !gains.is_empty() {
+                        client.set_band_gains(&gains)?;
+                    }
                 }
+            }
+
+            Operation::ResetEqualizer => {
+                client.reset_equalizer()?;
+            }
+
+            Operation::EqualizerResolution(resolution) => {
+                client.set_resolution(resolution)?;
             }
         }
 

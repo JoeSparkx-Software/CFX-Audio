@@ -323,6 +323,20 @@ Json CommandDispatcher::dispatch(
         };
     }
 
+    if (method == "eq.reset") {
+        if (!engine_.resetEqualizer())
+            throw std::runtime_error(
+                "Equalizer reset failed");
+
+        modified_ = true;
+
+        return {
+            {"success", true},
+            {"modified", modified_},
+            {"num_bands", engine_.equalizerBandCount()}
+        };
+    }
+
     if (method == "eq.count.set") {
         const auto& value = params.at("count");
 

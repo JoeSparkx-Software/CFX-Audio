@@ -455,6 +455,33 @@ void DfxDspPrivate::setFilterQ(float q_multiplier)
 	dfxpEqGetGraphicEqHdl(dfxp_handle_, &graphic_eq_handle);
 	GraphicEqSetFilterQ(graphic_eq_handle, q_multiplier);
 }
+bool DfxDspPrivate::resetEqualizerBands()
+{
+    PT_HANDLE* graphic_eq_handle = nullptr;
+
+    if (dfxpEqGetGraphicEqHdl(
+            dfxp_handle_, &graphic_eq_handle) != OKAY
+        || graphic_eq_handle == nullptr)
+    {
+        return false;
+    }
+
+    // Clear gains in both DSP memory and persistent storage.
+    if (resetEQ() != OKAY)
+        return false;
+
+    // Restore the DSP's canonical frequency table.
+    if (GraphicEqReSetAllBandFreqs(
+            graphic_eq_handle, 20.0f, 20000.0f) != OKAY)
+    {
+        return false;
+    }
+
+    update_from_registry_ = true;
+
+    return true;
+}
+
 void DfxDspPrivate::setNumBands(int num_bands)
 {
 	PT_HANDLE* graphic_eq_handle;

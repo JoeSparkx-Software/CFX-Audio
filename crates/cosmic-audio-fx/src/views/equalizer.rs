@@ -5,6 +5,7 @@ mod graph;
 
 use crate::app::App;
 use crate::message::Message;
+use crate::theme;
 
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
@@ -25,6 +26,23 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .into();
     };
 
+    let resolutions = [5_usize, 10, 15, 20, 31];
+
+    let labels: Vec<String> = resolutions
+        .iter()
+        .map(|count| format!("{count} bands"))
+        .collect();
+
+    let selected = resolutions
+        .iter()
+        .position(|count| *count == status.equalizer.num_bands);
+
+    let resolution: Element<'_, Message> = widget::dropdown(labels, selected, move |index| {
+        Message::EqualizerResolutionChanged(resolutions[index])
+    })
+    .width(Length::Fixed(110.0))
+    .into();
+
     let heading = widget::row::with_capacity(2)
         .align_y(Alignment::Center)
         .spacing(8)
@@ -33,12 +51,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .size(16)
                 .width(Length::Fill),
         )
-        .push(widget::text::body(format!("{} bands", status.equalizer.num_bands)).size(12));
+        .push(widget::container(resolution).class(theme::control_style()));
 
     let reset = widget::button::icon(widget::icon::from_name("edit-undo-symbolic"))
         .icon_size(16)
         .name("Reset equalizer")
-        .tooltip("Reset all band gains to 0 dB")
+        .tooltip("Restore default frequencies and reset all gains to 0 dB")
         .on_press_maybe(status.power.then_some(Message::ResetEqualizer));
 
     let heading = heading.push(reset);
@@ -51,6 +69,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
             index: band.index,
             frequency: band.frequency,
             gain: band.gain,
+            min_frequency: band.min_frequency,
+            max_frequency: band.max_frequency,
         })
         .collect();
 
