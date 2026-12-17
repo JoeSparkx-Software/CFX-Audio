@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use cosmic_audio_core::{AudioStatus, Effect, Preset};
+use cosmic_audio_core::{AudioStatus, Effect, Preset, Spectrum};
 
 #[derive(Debug, Clone)]
 pub struct Snapshot {
@@ -15,6 +15,8 @@ pub enum Message {
     CloseSettings,
     SettingsPageSelected(SettingsPage),
     Tick,
+    SpectrumTick,
+    SpectrumLoaded(Result<Spectrum, String>),
     SelectPreset(String),
     EffectChanged(Effect, f32),
     EqualizerGainChanged(usize, usize, f32),

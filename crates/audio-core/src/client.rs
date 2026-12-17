@@ -2,6 +2,8 @@
 
 use crate::models::{AudioStatus, CommandResult, Effect, EqualizerResolution, Preset};
 
+use crate::models::Spectrum;
+
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
@@ -80,6 +82,16 @@ impl AudioClient {
 
     pub fn status(&self) -> Result<AudioStatus, AudioError> {
         self.request("status.get", json!({}))
+    }
+
+    pub fn spectrum(&self) -> Result<Spectrum, AudioError> {
+        let spectrum: Spectrum = self.request("spectrum.get", json!({}))?;
+
+        if !spectrum.is_valid() {
+            return Err(AudioError::InvalidResponse);
+        }
+
+        Ok(spectrum)
     }
 
     pub fn presets(&self) -> Result<Vec<Preset>, AudioError> {

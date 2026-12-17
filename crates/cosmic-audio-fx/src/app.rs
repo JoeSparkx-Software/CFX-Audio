@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::message::{Message, SettingsPage, Snapshot};
+use crate::spectrum::SpectrumState;
 use crate::views;
 
 use cosmic::app::Task;
@@ -38,6 +39,7 @@ pub struct App {
     pub status: Option<AudioStatus>,
     pub presets: Vec<Preset>,
     pub effect_values: [f32; 5],
+    pub spectrum: SpectrumState,
 
     pub busy: bool,
     pub error: Option<String>,
@@ -83,6 +85,7 @@ impl cosmic::Application for App {
             status: None,
             presets: Vec::new(),
             effect_values: [0.0; 5],
+            spectrum: SpectrumState::default(),
             busy: false,
             error: None,
             settings_open: false,
@@ -110,7 +113,7 @@ impl cosmic::Application for App {
     }
 
     fn subscription(&self) -> iced::Subscription<Message> {
-        if !self.busy
+        let controls = if !self.busy
             && (self.pending_power.is_some()
                 || self.pending_effects.iter().any(Option::is_some)
                 || !self.pending_eq_gains.is_empty()
@@ -121,6 +124,15 @@ impl cosmic::Application for App {
             iced::time::every(UPDATE_INTERVAL).map(|_| Message::Tick)
         } else {
             iced::time::every(REFRESH_INTERVAL).map(|_| Message::Tick)
+        };
+
+        if !self.settings_open && self.status.is_some() {
+            iced::Subscription::batch([
+                controls,
+                iced::time::every(Duration::from_millis(16)).map(|_| Message::SpectrumTick),
+            ])
+        } else {
+            controls
         }
     }
 
@@ -172,6 +184,7 @@ impl cosmic::Application for App {
                     Err(error) => {
                         self.error = Some(error);
                         self.status = None;
+                        self.spectrum.clear();
                         self.presets.clear();
                         self.pending_power = None;
                         self.pending_eq_resolution = None;
@@ -187,8 +200,32 @@ impl cosmic::Application for App {
 
             Message::Tick => self.tick(),
 
+            Message::SpectrumTick => self.spectrum_tick(),
+
+            Message::SpectrumLoaded(result) => {
+                self.spectrum.busy = false;
+
+                if self.settings_open || self.status.is_none() {
+                    self.spectrum.clear();
+                    return Task::none();
+                }
+
+                match result {
+                    Ok(spectrum) => {
+                        self.spectrum.receive(spectrum);
+                    }
+
+                    Err(_) => {
+                        self.spectrum.unavailable();
+                    }
+                }
+
+                Task::none()
+            }
+
             Message::OpenSettings => {
                 self.settings_open = true;
+                self.spectrum.clear();
                 Task::none()
             }
 
@@ -336,6 +373,36 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn spectrum_tick(&mut self) -> Task<Message> {
+        if self.settings_open || self.status.is_none() {
+            return Task::none();
+        }
+
+        let now = Instant::now();
+
+        self.spectrum.animate(now);
+
+        if !self.spectrum.should_request(now) {
+            return Task::none();
+        }
+
+        self.spectrum.busy = true;
+        self.spectrum.last_request = Some(now);
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    let client = AudioClient::new()?;
+                    client.spectrum()
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()))
+            },
+            |result| cosmic::Action::App(Message::SpectrumLoaded(result)),
+        )
+    }
+
     fn tick(&mut self) -> Task<Message> {
         if self.busy {
             return Task::none();

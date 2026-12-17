@@ -131,3 +131,30 @@ pub struct AudioStatus {
 pub struct CommandResult {
     pub success: bool,
 }
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Spectrum {
+    pub sample_rate: u32,
+    pub fft_size: usize,
+    pub band_count: usize,
+    pub min_frequency: f32,
+    pub max_frequency: f32,
+    pub bands: Vec<f32>,
+}
+
+impl Spectrum {
+    pub const BAND_COUNT: usize = 128;
+
+    pub fn is_valid(&self) -> bool {
+        self.sample_rate == 48000
+            && self.fft_size == 4096
+            && self.band_count == Self::BAND_COUNT
+            && self.bands.len() == Self::BAND_COUNT
+            && self.min_frequency == 20.0
+            && self.max_frequency == 20000.0
+            && self
+                .bands
+                .iter()
+                .all(|value| value.is_finite() && (0.0..=1.0).contains(value))
+    }
+}
