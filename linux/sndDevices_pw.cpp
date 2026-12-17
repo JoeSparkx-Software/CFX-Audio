@@ -36,6 +36,7 @@ the __linux__ body.
 #include <spa/utils/json.h>
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -70,6 +71,18 @@ AtomicPwDrift g_drift;
 std::vector<float> g_capRing, g_playRing;
 std::atomic<size_t> g_capW{0}, g_capR{0}, g_playW{0}, g_playR{0};
 std::atomic<bool> g_muted{false};
+
+// Virtual sink listening volume.
+// Never written to physical audio hardware.
+static_assert(std::atomic<float>::is_always_lock_free);
+
+std::atomic<float> g_volumeLeft{0.0f};
+std::atomic<float> g_volumeRight{0.0f};
+std::atomic<bool> g_volumeMute{true};
+
+// Accessed only by the playback callback.
+float g_currentGainLeft = 0.0f;
+float g_currentGainRight = 0.0f;
 std::atomic<bool> g_capFlushRequested{false};
 std::atomic<bool> g_playFlushRequested{false};
 
@@ -81,6 +94,13 @@ void resetAudioRuntimeState() {
   g_playR.store(0, std::memory_order_relaxed);
 
   g_muted.store(false, std::memory_order_relaxed);
+
+  g_volumeLeft.store(0.0f, std::memory_order_relaxed);
+  g_volumeRight.store(0.0f, std::memory_order_relaxed);
+  g_volumeMute.store(true, std::memory_order_relaxed);
+
+  g_currentGainLeft = 0.0f;
+  g_currentGainRight = 0.0f;
   g_capFlushRequested.store(false, std::memory_order_relaxed);
   g_playFlushRequested.store(false, std::memory_order_relaxed);
 
@@ -412,212 +432,97 @@ void registryGlobalRemove(void*, uint32_t id) {
 
 // ---- bi-directional volume mirror ----
 
-void applyVolumeToReal(bool mute, int nvols, const float* vols) {
-  if (!g.realNode || nvols <= 0 || !vols) return;
+// ---- Independent virtual sink volume ----
 
-  nvols = std::min(nvols, 8);
-  g.lastRealMute = mute;
-  g.lastRealVolCount = nvols;
-  for (int i = 0; i < nvols; i++) g.lastRealVol[i] = vols[i];
-  g.realVolumeKnown = true;
-  g.lastRealWriteTime = std::chrono::steady_clock::now();
-
-  uint8_t buf[1024];
-  spa_pod_builder b;
-  spa_pod_frame f;
-  spa_pod_builder_init(&b, buf, sizeof(buf));
-  spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-  spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
-  spa_pod_builder_bool(&b, mute);
-  spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
-  spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, nvols, vols);
-  float maxVol = vols[0];
-  for (int i = 1; i < nvols; i++) maxVol = std::max(maxVol, vols[i]);
-  spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
-  spa_pod_builder_float(&b, maxVol);
-  const spa_pod* pod = (const spa_pod*)spa_pod_builder_pop(&b, &f);
-  if (pod && g.realNode) {
-    pw_node_set_param(g.realNode, SPA_PARAM_Props, 0, pod);
-  }
-}
-
-void applyVolumeToFx(bool mute, int nvols, const float* vols) {
-  if (!g.fxNode || nvols <= 0 || !vols) return;
-
-  nvols = std::min(nvols, 8);
-  g.lastFxMute = mute;
-  g.lastFxVolCount = nvols;
-  for (int i = 0; i < nvols; i++) g.lastFxVol[i] = vols[i];
-  g.fxVolumeKnown = true;
-  g.lastFxWriteTime = std::chrono::steady_clock::now();
-
-  uint8_t buf[1024];
-  spa_pod_builder b;
-  spa_pod_frame f;
-  spa_pod_builder_init(&b, buf, sizeof(buf));
-  spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
-  spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
-  spa_pod_builder_bool(&b, mute);
-  spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
-  spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float, nvols, vols);
-  float maxVol = vols[0];
-  for (int i = 1; i < nvols; i++) maxVol = std::max(maxVol, vols[i]);
-  spa_pod_builder_prop(&b, SPA_PROP_volume, 0);
-  spa_pod_builder_float(&b, maxVol);
-  const spa_pod* pod = (const spa_pod*)spa_pod_builder_pop(&b, &f);
-  if (pod && g.fxNode) {
-    pw_node_set_param(g.fxNode, SPA_PARAM_Props, 0, pod);
-  }
-}
-
-void onFxNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa_pod* param) {
-  if (id != SPA_PARAM_Props || !param || !g.realNode) return;
-
-  // Never overwrite the real physical sink until its current volume has been learned.
-  // The physical device was already playing audio at the user's active volume;
-  // fxsound must adopt the real device's volume first.
-  if (g.shuttingDown.load() || !g.realVolumeKnown) return;
-
-  auto now = std::chrono::steady_clock::now();
-  auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - g.lastFxWriteTime).count();
-  if (elapsed < 350) return;  // Drop echo from our own write to fxNode
-
-  float vols[8] = {0};
-  int nvols = 0;
-  bool mute = g.lastFxMute;
-  float scalarVol = -1.0f;
-  const spa_pod_prop* p;
-  const spa_pod_object* obj = (const spa_pod_object*)param;
-  SPA_POD_OBJECT_FOREACH(obj, p) {
-    if (p->key == SPA_PROP_mute) {
-      bool m = false;
-      if (spa_pod_get_bool(&p->value, &m)) mute = m;
-    } else if (p->key == SPA_PROP_channelVolumes) {
-      uint32_t n = 0;
-      const float* v = (const float*)spa_pod_get_array(&p->value, &n);
-      if (v && n > 0) {
-        nvols = (int)std::min((uint32_t)8, n);
-        for (int i = 0; i < nvols; i++) vols[i] = v[i];
-      }
-    } else if (p->key == SPA_PROP_volume) {
-      float sv = 1.0f;
-      if (spa_pod_get_float(&p->value, &sv)) scalarVol = sv;
-    }
-  }
-  if (nvols <= 0 && scalarVol >= 0.0f) {
-    nvols = 2;
-    vols[0] = vols[1] = scalarVol;
-  }
-  if (nvols <= 0) return;
-
-  bool fxChanged = (mute != g.lastFxMute) || (nvols != g.lastFxVolCount);
-  for (int i = 0; i < nvols && !fxChanged; i++) {
-    if (std::abs(vols[i] - g.lastFxVol[i]) > 0.005f) fxChanged = true;
-  }
-  if (!fxChanged && g.fxVolumeKnown) return;
-
-  g.lastFxMute = mute;
-  g.lastFxVolCount = nvols;
-  for (int i = 0; i < nvols; i++) g.lastFxVol[i] = vols[i];
-  g.fxVolumeKnown = true;
-
-  // Check deadband against realNode's current volume
-  bool realDiffers = (mute != g.lastRealMute) || (nvols != g.lastRealVolCount);
-  for (int i = 0; i < nvols && !realDiffers; i++) {
-    if (std::abs(vols[i] - g.lastRealVol[i]) > 0.005f) realDiffers = true;
-  }
-  if (!realDiffers && g.realVolumeKnown) return;
-
-  if (!g.volumeMirrorEnabled || g.shuttingDown.load())
+void onFxNodeParam(
+    void*, int, uint32_t id,
+    uint32_t, uint32_t,
+    const struct spa_pod* param)
+{
+  if (id != SPA_PARAM_Props || !param
+      || g.shuttingDown.load())
     return;
 
-  applyVolumeToReal(mute, nvols, vols);
-  if (g_verbose) {
-    printf("[pw] volume mirror: real '%s' <-", g.realNodeName.c_str());
-    for (int i = 0; i < nvols; i++) printf(" %.2f", vols[i]);
-    printf(" mute=%d\n", (int)mute);
-  }
-}
+  float left = g_volumeLeft.load();
+  float right = g_volumeRight.load();
 
-void onRealNodeParam(void*, int, uint32_t id, uint32_t, uint32_t, const struct spa_pod* param) {
-  if (g.shuttingDown.load() ||
-      id != SPA_PARAM_Props || !param || !g.fxNode) return;
+  bool mute = g_volumeMute.load();
 
-  auto now = std::chrono::steady_clock::now();
-  auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - g.lastRealWriteTime).count();
-  if (g.realVolumeKnown && elapsed < 350) return;  // Drop echo from our own write to realNode
+  float scalar = -1.0f;
+  bool hasChannels = false;
+  bool hasMute = false;
 
-  float vols[8] = {0};
-  int nvols = 0;
-  bool mute = g.lastRealMute;
-  float scalarVol = -1.0f;
   const spa_pod_prop* p;
-  const spa_pod_object* obj = (const spa_pod_object*)param;
+  const spa_pod_object* obj =
+      (const spa_pod_object*)param;
+
   SPA_POD_OBJECT_FOREACH(obj, p) {
     if (p->key == SPA_PROP_mute) {
-      bool m = false;
-      if (spa_pod_get_bool(&p->value, &m)) mute = m;
-    } else if (p->key == SPA_PROP_channelVolumes) {
-      uint32_t n = 0;
-      const float* v = (const float*)spa_pod_get_array(&p->value, &n);
-      if (v && n > 0) {
-        nvols = (int)std::min((uint32_t)8, n);
-        for (int i = 0; i < nvols; i++) vols[i] = v[i];
+      bool value = false;
+
+      if (spa_pod_get_bool(
+              &p->value, &value) == 0) {
+        mute = value;
+        hasMute = true;
       }
-    } else if (p->key == SPA_PROP_volume) {
-      float sv = 1.0f;
-      if (spa_pod_get_float(&p->value, &sv)) scalarVol = sv;
+    }
+    else if (p->key == SPA_PROP_channelVolumes) {
+      uint32_t count = 0;
+
+      const float* values =
+          (const float*)spa_pod_get_array(
+              &p->value, &count);
+
+      if (values && count > 0
+          && std::isfinite(values[0])
+          && std::isfinite(
+              values[count > 1 ? 1 : 0])) {
+        left = values[0];
+        right = values[count > 1 ? 1 : 0];
+
+        hasChannels = true;
+      }
+    }
+    else if (p->key == SPA_PROP_volume) {
+      float value = -1.0f;
+
+      if (spa_pod_get_float(
+              &p->value, &value) == 0
+          && std::isfinite(value)
+          && value >= 0.0f) {
+        scalar = value;
+      }
     }
   }
-  if (nvols <= 0 && scalarVol >= 0.0f) {
-    nvols = 2;
-    vols[0] = vols[1] = scalarVol;
+
+  // Channel volumes take precedence over scalar volume.
+  // They are already linear gain values.
+  if (!hasChannels && scalar >= 0.0f) {
+    left = scalar;
+    right = scalar;
   }
-  if (nvols <= 0) return;
 
-  bool realChanged = (mute != g.lastRealMute) || (nvols != g.lastRealVolCount);
-  for (int i = 0; i < nvols && !realChanged; i++) {
-    if (std::abs(vols[i] - g.lastRealVol[i]) > 0.005f) realChanged = true;
-  }
-  if (!realChanged && g.realVolumeKnown) return;
+  if (!hasChannels && scalar < 0.0f && !hasMute)
+    return;
 
-  g.lastRealMute = mute;
-  g.lastRealVolCount = nvols;
-  for (int i = 0; i < nvols; i++) g.lastRealVol[i] = vols[i];
-  g.realVolumeKnown = true;
+  // Use a gentler listening-volume response.
+  // Preserve zero volume and unity gain.
+  left = std::cbrt(std::clamp(left, 0.0f, 1.0f));
+  right = std::cbrt(std::clamp(right, 0.0f, 1.0f));
 
-  // Check deadband against fxNode's current volume
-  bool fxDiffers = (mute != g.lastFxMute) || (nvols != g.lastFxVolCount);
-  for (int i = 0; i < nvols && !fxDiffers; i++) {
-    if (std::abs(vols[i] - g.lastFxVol[i]) > 0.005f) fxDiffers = true;
-  }
-  if (!fxDiffers && g.fxVolumeKnown) return;
+  const float oldLeft = g_volumeLeft.exchange(left);
+  const float oldRight = g_volumeRight.exchange(right);
+  const bool oldMute = g_volumeMute.exchange(mute);
 
-  applyVolumeToFx(mute, nvols, vols);
-
-  // Respect explicit user changes to the system default audio device.
-  // Volume synchronisation must never change audio routing.
-
-  if (g_verbose) {
-    printf("[pw] volume sync: fxsound <- real '%s'", g.realNodeName.c_str());
-    for (int i = 0; i < nvols; i++) printf(" %.2f", vols[i]);
-    printf(" mute=%d\n", (int)mute);
+  if (g_verbose &&
+      (oldLeft != left ||
+       oldRight != right ||
+       oldMute != mute)) {
+    printf(
+        "[pw] software volume: L=%.6f R=%.6f mute=%d\n",
+        left, right, (int)mute);
   }
 }
-
-void onRealNodeInfo(void*, const pw_node_info* info) {
-  if (!info || !g.realNode) return;
-  uint32_t paramId = SPA_PARAM_Props;
-  pw_node_subscribe_params(g.realNode, &paramId, 1);
-}
-
-const pw_node_events kRealNodeEvents = []() {
-  pw_node_events e{};
-  e.version = PW_VERSION_NODE_EVENTS;
-  e.info = onRealNodeInfo;
-  e.param = onRealNodeParam;
-  return e;
-}();
 
 void onFxNodeInfo(void*, const pw_node_info* info) {
   if (!info || !g.fxNode) return;
@@ -663,6 +568,36 @@ void playProcess(void*) {
       memset((float*)d->data + got * kCh, 0, (frames - got) * kCh * sizeof(float));
       g_drift.underruns.fetch_add(1, std::memory_order_relaxed);
     }
+    // Apply listening volume after DSP processing.
+    const bool muted =
+        g_volumeMute.load(std::memory_order_relaxed)
+        || g_muted.load(std::memory_order_relaxed);
+
+    const float targetLeft = muted ? 0.0f :
+        g_volumeLeft.load(std::memory_order_relaxed);
+
+    const float targetRight = muted ? 0.0f :
+        g_volumeRight.load(std::memory_order_relaxed);
+
+    // Maximum gain change per frame.
+    // Full-scale transition takes about 10ms at 48kHz.
+    constexpr float ramp = 1.0f / 480.0f;
+
+    float* output = static_cast<float*>(d->data);
+
+    for (size_t i = 0; i < frames; ++i) {
+      g_currentGainLeft += std::clamp(
+          targetLeft - g_currentGainLeft,
+          -ramp, ramp);
+
+      g_currentGainRight += std::clamp(
+          targetRight - g_currentGainRight,
+          -ramp, ramp);
+
+      output[i * kCh] *= g_currentGainLeft;
+      output[i * kCh + 1] *= g_currentGainRight;
+    }
+
     d->chunk->offset = 0;
     d->chunk->stride = (uint32_t)(kCh * sizeof(float));
     d->chunk->size = (uint32_t)(frames * kCh * sizeof(float));
@@ -909,9 +844,12 @@ PwDrift pwDrift() {
   };
 }
 float pwFxsoundVolume() {
-  if (g.lastFxMute) return 0.0f;
-  float v = g.lastFxVolCount > 0 ? g.lastFxVol[0] : 1.0f;
-  return v < 0.02f ? 0.02f : v;
+  if (g_volumeMute.load())
+    return 0.0f;
+
+  return std::max(
+      g_volumeLeft.load(),
+      g_volumeRight.load());
 }
 
 // RAII ownership of the PipeWire thread-loop lock.
@@ -1055,25 +993,6 @@ static bool initialisePipeWire(
   if (g.fxNode) {
     static pw_node_events fxNodeEv = kFxNodeEvents;
     pw_node_add_listener(g.fxNode, &g.fxNodeListener, &fxNodeEv, nullptr);
-  }
-
-  // bind the real output node (for bi-directional volume sync)
-  SinkInfo* rs = findSinkByNodeName(g.realNodeName);
-  if (rs) {
-    g.realNode = (pw_node*)pw_registry_bind(g.reg, rs->nodeId, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0);
-    if (g.realNode) {
-      static pw_node_events realNodeEv = kRealNodeEvents;
-      pw_node_add_listener(g.realNode, &g.realNodeListener, &realNodeEv, nullptr);
-    }
-  }
-
-  // Synchronize with PipeWire to ensure the real node's initial volume is received
-  // and applied to the fxsound virtual sink before fxsound becomes default sink.
-  for (int i = 0; i < 20 && !g.realVolumeKnown; i++) {
-    loopLock.unlock();
-    std::this_thread::sleep_for(std::chrono::milliseconds(25));
-    loopLock.lock();
-    pw_core_sync(g.core, 0, 1);
   }
 
   // Prepare streams without explicitly changing system audio routing.
@@ -1253,21 +1172,10 @@ bool pwSetOutput(const std::string& nodeName) {
   SinkInfo* s = findSinkByNodeName(nodeName);
   if (!s) { pw_thread_loop_unlock(g.loop); return false; }
 
-  if (g.realNode) {
-    spa_hook_remove(&g.realNodeListener);
-    pw_proxy_destroy((pw_proxy*)g.realNode);
-    g.realNode = nullptr;
-  }
   g.realNodeName = nodeName;
-  g.realNode = (pw_node*)pw_registry_bind(g.reg, s->nodeId, PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0);
-  if (g.realNode) {
-    static pw_node_events realNodeEv = kRealNodeEvents;
-    pw_node_add_listener(g.realNode, &g.realNodeListener, &realNodeEv, nullptr);
-  }
 
   flushBuffersInternal();
   bool ok = makePlaybackStream();
-  if (ok) g.realVolumeKnown = false;  // re-learn volumes before next write
   pw_thread_loop_unlock(g.loop);
   if (g_verbose) printf("[pw] output switched to '%s' (%s)\n", nodeName.c_str(), ok ? "ok" : "FAILED");
   return ok;
