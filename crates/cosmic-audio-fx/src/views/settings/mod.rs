@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+use crate::app::App;
+use crate::message::{Message, SettingsPage};
+
+use cosmic::iced::{Alignment, Length};
+use cosmic::prelude::*;
+use cosmic::widget;
+
+pub fn view(app: &App) -> Element<'_, Message> {
+    let mut navigation = widget::column::with_capacity(7)
+        .spacing(8)
+        .padding(12)
+        .width(Length::Fixed(165.0));
+
+    for page in SettingsPage::ALL {
+        let item: Element<'_, Message> = if app.settings_page == page {
+            widget::button::suggested(page.label())
+                .width(Length::Fill)
+                .on_press(Message::SettingsPageSelected(page))
+                .into()
+        } else {
+            widget::button::standard(page.label())
+                .width(Length::Fill)
+                .on_press(Message::SettingsPageSelected(page))
+                .into()
+        };
+
+        navigation = navigation.push(item);
+    }
+
+    let close = widget::button::icon(widget::icon::from_name("window-close-symbolic"))
+        .icon_size(24)
+        .name("Close settings")
+        .tooltip("Return to audio controls")
+        .on_press(Message::CloseSettings);
+
+    let heading = widget::row::with_capacity(2)
+        .align_y(Alignment::Center)
+        .spacing(12)
+        .push(widget::text::title2(app.settings_page.label()).width(Length::Fill))
+        .push(close);
+
+    let mut content = widget::column::with_capacity(8)
+        .spacing(16)
+        .padding(16)
+        .width(Length::Fill)
+        .push(heading);
+
+    content = match app.settings_page {
+        SettingsPage::General => content
+            .push(widget::text::title3("Application behaviour"))
+            .push(widget::text::body(
+                "Background processing and startup preferences.",
+            ))
+            .push(widget::text::body("Configuration not yet implemented.")),
+
+        SettingsPage::Audio => content
+            .push(widget::text::title3("Audio configuration"))
+            .push(widget::text::body(
+                "Output devices and automatic audio routing.",
+            )),
+
+        SettingsPage::Equalizer => {
+            if let Some(status) = &app.status {
+                let eq = &status.equalizer;
+
+                content
+                    .push(widget::text::body(format!(
+                        "Band resolution: {}",
+                        eq.num_bands
+                    )))
+                    .push(widget::text::body(format!("Balance: {:+.0}", eq.balance)))
+                    .push(widget::text::body(format!(
+                        "Master gain: {:+.0} dB",
+                        eq.master_gain
+                    )))
+                    .push(widget::text::body(format!("Filter Q: {:.1}", eq.filter_q)))
+                    .push(widget::text::body(format!(
+                        "Volume leveling: {:.1}",
+                        eq.volume_leveling
+                    )))
+            } else {
+                content.push(widget::text::body("Audio engine disconnected"))
+            }
+        }
+
+        SettingsPage::Appearance => content
+            .push(widget::text::title3("Cosmic Audio FX theme"))
+            .push(widget::text::body("Independent application styling."))
+            .push(widget::text::body(
+                "Visualizer and accessibility preferences.",
+            )),
+
+        SettingsPage::Updates => content
+            .push(widget::text::title3("Software updates"))
+            .push(widget::text::body(concat!(
+                "Installed version: ",
+                env!("CARGO_PKG_VERSION")
+            )))
+            .push(widget::text::body("Update checking not yet implemented.")),
+
+        SettingsPage::Support => content
+            .push(widget::text::title3("Support development"))
+            .push(widget::text::body(
+                "Cosmic Audio FX is free and open-source.",
+            ))
+            .push(widget::text::body(
+                "Optional donations help support continued development.",
+            )),
+
+        SettingsPage::About => content
+            .push(widget::text::title1("Cosmic Audio FX"))
+            .push(widget::text::body(concat!(
+                "Version ",
+                env!("CARGO_PKG_VERSION")
+            )))
+            .push(widget::text::body("Developed by JoeSparkx Software"))
+            .push(widget::text::body(
+                "Powered by the open-source FxSound DSP engine.",
+            ))
+            .push(widget::text::body("Licensed under AGPL-3.0-or-later.")),
+    };
+
+    widget::row::with_capacity(2)
+        .spacing(12)
+        .padding(8)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .push(navigation)
+        .push(widget::scrollable(content).width(Length::Fill))
+        .into()
+}

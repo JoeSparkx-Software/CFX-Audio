@@ -10,9 +10,11 @@ use cosmic::widget;
 use cosmic_audio_core::Effect;
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let mut content = widget::column::with_capacity(12)
+    let mut content = widget::column::with_capacity(10)
         .spacing(8)
         .width(Length::Fill);
+
+    let enabled = app.status.as_ref().is_some_and(|status| status.power);
 
     for (index, effect) in Effect::ALL.into_iter().enumerate() {
         let value = app.effect_values[index];
@@ -21,23 +23,21 @@ pub fn view(app: &App) -> Element<'_, Message> {
             widget::row::with_capacity(2)
                 .spacing(12)
                 .push(widget::text::body(effect.label()).width(Length::Fill))
-                .push(widget::text::body(format!("{value:.1}"))),
+                .push(widget::text::body(format!("{:.0}%", value * 10.0))),
         );
 
-        content = content.push(
-            widget::slider(0.0..=10.0, value, move |value| {
-                Message::EffectChanged(effect, value)
-            })
-            .step(0.1_f32)
-            .width(Length::Fill),
-        );
+        if enabled {
+            content = content.push(
+                widget::slider(0.0..=10.0, value, move |value| {
+                    Message::EffectChanged(effect, value)
+                })
+                .step(0.1_f32)
+                .width(Length::Fill),
+            );
+        } else {
+            content = content.push(widget::text::body("Bypassed").size(11));
+        }
     }
 
-    let mut apply = widget::button::suggested("Apply effects");
-
-    if app.dirty && !app.busy {
-        apply = apply.on_press(Message::ApplyEffects);
-    }
-
-    content.push(apply).into()
+    content.into()
 }

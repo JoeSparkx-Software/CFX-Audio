@@ -8,12 +8,12 @@ use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let connection = if app.busy {
-        "Communicating..."
-    } else if app.error.is_some() {
+    let connection = if app.error.is_some() {
         "Request failed"
     } else if app.status.is_some() {
         "Engine connected"
+    } else if app.busy {
+        "Connecting..."
     } else {
         "Disconnected"
     };

@@ -22,7 +22,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     widget::container(content)
         .width(Length::Fill)
-        .height(Length::Fixed(160.0))
+        .height(Length::Fixed(120.0))
         .align_x(Alignment::Center)
         .align_y(Alignment::Center)
         .into()

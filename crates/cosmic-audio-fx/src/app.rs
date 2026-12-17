@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use crate::message::{Message, Snapshot};
+use crate::message::{Message, SettingsPage, Snapshot};
 use crate::views;
 
 use cosmic::app::Task;
 use cosmic::prelude::*;
-use cosmic::{Core, executor};
+use cosmic::{Core, executor, iced};
 
 use cosmic_audio_core::{AudioClient, AudioError, AudioStatus, Effect, Preset};
+
+use std::time::{Duration, Instant};
+
+const UPDATE_INTERVAL: Duration = Duration::from_millis(33);
+const REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
 enum Operation {
@@ -25,8 +30,14 @@ pub struct App {
     pub effect_values: [f32; 5],
 
     pub busy: bool,
-    pub dirty: bool,
     pub error: Option<String>,
+
+    pub settings_open: bool,
+    pub settings_page: SettingsPage,
+
+    pending_power: Option<bool>,
+    pending_effects: [Option<f32>; 5],
+    last_refresh: Instant,
 }
 
 impl cosmic::Application for App {
@@ -51,8 +62,12 @@ impl cosmic::Application for App {
             presets: Vec::new(),
             effect_values: [0.0; 5],
             busy: false,
-            dirty: false,
             error: None,
+            settings_open: false,
+            settings_page: SettingsPage::General,
+            pending_power: None,
+            pending_effects: [None; 5],
+            last_refresh: Instant::now(),
         };
 
         app.set_header_title("Cosmic Audio FX".into());
@@ -68,50 +83,103 @@ impl cosmic::Application for App {
         (app, Task::batch([title_task, load_task]))
     }
 
+    fn subscription(&self) -> iced::Subscription<Message> {
+        if !self.busy
+            && (self.pending_power.is_some() || self.pending_effects.iter().any(Option::is_some))
+        {
+            iced::time::every(UPDATE_INTERVAL).map(|_| Message::Tick)
+        } else {
+            iced::time::every(REFRESH_INTERVAL).map(|_| Message::Tick)
+        }
+    }
+
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Loaded(result) => {
                 self.busy = false;
+                self.last_refresh = Instant::now();
 
                 match result {
                     Ok(snapshot) => {
                         for (index, effect) in Effect::ALL.iter().enumerate() {
-                            self.effect_values[index] = snapshot.status.effects.get(*effect);
+                            self.effect_values[index] = self.pending_effects[index]
+                                .unwrap_or_else(|| snapshot.status.effects.get(*effect));
+                        }
+
+                        if !snapshot.status.power {
+                            self.pending_effects = [None; 5];
                         }
 
                         self.status = Some(snapshot.status);
                         self.presets = snapshot.presets;
                         self.error = None;
-                        self.dirty = false;
                     }
 
                     Err(error) => {
                         self.error = Some(error);
+                        self.status = None;
+                        self.presets.clear();
+                        self.pending_power = None;
+                        self.pending_effects = [None; 5];
                     }
                 }
 
                 Task::none()
             }
 
-            Message::Refresh if !self.busy => self.execute(Operation::Refresh),
+            Message::Tick => self.tick(),
 
-            Message::SetPower(enabled) if !self.busy => self.execute(Operation::Power(enabled)),
+            Message::OpenSettings => {
+                self.settings_open = true;
+                Task::none()
+            }
 
-            Message::SelectPreset(name) if !self.busy => self.execute(Operation::Preset(name)),
+            Message::CloseSettings => {
+                self.settings_open = false;
+                Task::none()
+            }
 
-            Message::EffectChanged(effect, value) if !self.busy => {
-                if let Some(index) = Effect::ALL.iter().position(|item| *item == effect) {
-                    self.effect_values[index] = value;
-                    self.dirty = true;
+            Message::SettingsPageSelected(page) => {
+                self.settings_page = page;
+                Task::none()
+            }
+
+            Message::TogglePower => {
+                if let Some(status) = &self.status {
+                    let current = self.pending_power.unwrap_or(status.power);
+
+                    let desired = !current;
+
+                    self.pending_effects = [None; 5];
+
+                    if self.busy {
+                        self.pending_power = Some(desired);
+                    } else {
+                        self.pending_power = None;
+                        return self.execute(Operation::Power(desired));
+                    }
                 }
 
                 Task::none()
             }
 
-            Message::ApplyEffects if !self.busy && self.dirty => {
-                let changes = Effect::ALL.into_iter().zip(self.effect_values).collect();
+            Message::SelectPreset(name) if !self.busy => {
+                self.pending_effects = [None; 5];
 
-                self.execute(Operation::Effects(changes))
+                self.execute(Operation::Preset(name))
+            }
+
+            Message::EffectChanged(effect, value) => {
+                if self.status.as_ref().is_some_and(|status| status.power)
+                    && value.is_finite()
+                    && (0.0..=10.0).contains(&value)
+                    && let Some(index) = Effect::ALL.iter().position(|item| *item == effect)
+                {
+                    self.effect_values[index] = value;
+                    self.pending_effects[index] = Some(value);
+                }
+
+                Task::none()
             }
 
             _ => Task::none(),
@@ -124,9 +192,40 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn tick(&mut self) -> Task<Message> {
+        if self.busy {
+            return Task::none();
+        }
+
+        if let Some(enabled) = self.pending_power.take()
+            && self.status.is_some()
+        {
+            return self.execute(Operation::Power(enabled));
+        }
+
+        if self.status.as_ref().is_some_and(|status| status.power)
+            && self.pending_effects.iter().any(Option::is_some)
+        {
+            let mut changes = Vec::new();
+
+            for (index, effect) in Effect::ALL.into_iter().enumerate() {
+                if let Some(value) = self.pending_effects[index].take() {
+                    changes.push((effect, value));
+                }
+            }
+
+            return self.execute(Operation::Effects(changes));
+        }
+
+        if self.last_refresh.elapsed() >= REFRESH_INTERVAL {
+            return self.execute(Operation::Refresh);
+        }
+
+        Task::none()
+    }
+
     fn execute(&mut self, operation: Operation) -> Task<Message> {
         self.busy = true;
-        self.error = None;
 
         cosmic::iced::Task::perform(
             async move {

@@ -20,24 +20,23 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .and_then(|status| status.preset.as_ref())
         .and_then(|name| names.iter().position(|item| item == name));
 
-    let preset_control: Element<'_, Message> =
-        if app.busy || app.status.as_ref().is_none_or(|s| !s.power) || names.is_empty() {
-            widget::text::body(
-                selected
-                    .and_then(|index| names.get(index))
-                    .cloned()
-                    .unwrap_or_else(|| "Unavailable".into()),
-            )
-            .into()
-        } else {
-            let options = names.clone();
+    let preset_control: Element<'_, Message> = if names.is_empty() {
+        widget::text::body(
+            selected
+                .and_then(|index| names.get(index))
+                .cloned()
+                .unwrap_or_else(|| "Unavailable".into()),
+        )
+        .into()
+    } else {
+        let options = names.clone();
 
-            widget::dropdown(names, selected, move |index| {
-                Message::SelectPreset(options[index].clone())
-            })
-            .width(Length::Fill)
-            .into()
-        };
+        widget::dropdown(names, selected, move |index| {
+            Message::SelectPreset(options[index].clone())
+        })
+        .width(Length::Fill)
+        .into()
+    };
 
     let preset_column = widget::column::with_capacity(2)
         .spacing(6)
@@ -51,10 +50,34 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(widget::text::body("Output device"))
         .push(widget::text::body("Device selection not yet available"));
 
-    widget::row::with_capacity(2)
-        .spacing(24)
+    let enabled = app.status.as_ref().is_some_and(|status| status.power);
+
+    let power_label = if enabled {
+        "Disable audio enhancement"
+    } else {
+        "Enable audio enhancement"
+    };
+
+    let power = widget::button::icon(widget::icon::from_name("system-shutdown-symbolic"))
+        .icon_size(24)
+        .selected(enabled)
+        .name(power_label)
+        .tooltip(power_label)
+        .on_press_maybe(app.status.as_ref().map(|_| Message::TogglePower));
+
+    let settings = widget::button::icon(widget::icon::from_name("open-menu-symbolic"))
+        .icon_size(24)
+        .name("Settings")
+        .tooltip("Settings")
+        .on_press(Message::OpenSettings);
+
+    widget::row::with_capacity(4)
+        .spacing(12)
+        .align_y(cosmic::iced::Alignment::Center)
         .width(Length::Fill)
         .push(preset_column)
         .push(output_column)
+        .push(power)
+        .push(settings)
         .into()
 }

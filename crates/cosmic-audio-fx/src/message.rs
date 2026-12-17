@@ -10,10 +10,47 @@ pub struct Snapshot {
 
 #[derive(Debug, Clone)]
 pub enum Message {
-    Refresh,
-    SetPower(bool),
+    TogglePower,
+    OpenSettings,
+    CloseSettings,
+    SettingsPageSelected(SettingsPage),
+    Tick,
     SelectPreset(String),
     EffectChanged(Effect, f32),
-    ApplyEffects,
     Loaded(Result<Snapshot, String>),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SettingsPage {
+    General,
+    Audio,
+    Equalizer,
+    Appearance,
+    Updates,
+    Support,
+    About,
+}
+
+impl SettingsPage {
+    pub const ALL: [Self; 7] = [
+        Self::General,
+        Self::Audio,
+        Self::Equalizer,
+        Self::Appearance,
+        Self::Updates,
+        Self::Support,
+        Self::About,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::General => "General",
+            Self::Audio => "Audio",
+            Self::Equalizer => "Equalizer",
+            Self::Appearance => "Appearance",
+            Self::Updates => "Updates",
+            Self::Support => "Support",
+            Self::About => "About",
+        }
+    }
 }

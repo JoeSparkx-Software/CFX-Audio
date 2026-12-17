@@ -2,6 +2,7 @@
 
 mod effects;
 mod equalizer;
+mod settings;
 mod status_bar;
 mod toolbar;
 mod visualizer;
@@ -9,38 +10,19 @@ mod visualizer;
 use crate::app::App;
 use crate::message::Message;
 
-use cosmic::iced::{Alignment, Length};
+use cosmic::iced::Length;
 use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn main_view(app: &App) -> Element<'_, Message> {
-    let mut refresh = widget::button::suggested("Refresh");
-
-    if !app.busy {
-        refresh = refresh.on_press(Message::Refresh);
+    if app.settings_open {
+        return settings::view(app);
     }
-
-    let enabled = app.status.as_ref().is_some_and(|status| status.power);
-
-    let mut power = widget::button::suggested(if enabled { "Power On" } else { "Power Off" });
-
-    if app.status.is_some() && !app.busy {
-        power = power.on_press(Message::SetPower(!enabled));
-    }
-
-    let heading = widget::row::with_capacity(3)
-        .spacing(12)
-        .align_y(Alignment::Center)
-        .width(Length::Fill)
-        .push(widget::text::title2("Cosmic Audio FX").width(Length::Fill))
-        .push(refresh)
-        .push(power);
 
     let mut content = widget::column::with_capacity(8)
-        .spacing(16)
-        .padding(20)
+        .spacing(10)
+        .padding(12)
         .width(Length::Fill)
-        .push(heading)
         .push(toolbar::view(app))
         .push(visualizer::view(app));
 
@@ -49,9 +31,9 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     }
 
     let mut effect_panel = widget::column::with_capacity(2)
-        .spacing(16)
-        .padding(16)
-        .width(Length::Fixed(250.0))
+        .spacing(10)
+        .padding(8)
+        .width(Length::Fixed(210.0))
         .push(widget::text::title3("Audio Effects"));
 
     if app.status.is_some() {
@@ -61,7 +43,7 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     }
 
     let main_panels = widget::row::with_capacity(2)
-        .spacing(16)
+        .spacing(10)
         .width(Length::Fill)
         .push(effect_panel)
         .push(equalizer::view(app));

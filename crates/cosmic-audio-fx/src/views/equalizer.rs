@@ -53,7 +53,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     content = content
         .push(
             widget::container(bands)
-                .height(Length::Fixed(200.0))
+                .height(Length::Fixed(160.0))
                 .align_y(cosmic::iced::Alignment::Center)
                 .width(Length::Fill),
         )
