@@ -42,6 +42,7 @@ void printHelp()
         "Cosmic Audio FX command-line interface\n\n"
         "Usage:\n"
         "  cosmic-audio-fx --status\n"
+        "  cosmic-audio-fx --spectrum\n"
         "  cosmic-audio-fx --list-presets\n"
         "  cosmic-audio-fx --power=0|1\n"
         "  cosmic-audio-fx --preset=\"Music\"\n"
@@ -240,6 +241,9 @@ Json makeRequest(const std::string& argument)
 
     } else if (argument == "--reset_eq") {
         request["method"] = "eq.reset";
+
+    } else if (argument == "--spectrum") {
+        request["method"] = "spectrum.get";
 
     } else if (argument == "--list-presets") {
         request["method"] = "preset.list";

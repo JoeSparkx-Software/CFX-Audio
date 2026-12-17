@@ -3,6 +3,7 @@
 #pragma once
 
 #include "DfxDsp.h"
+#include "SpectrumWorker.h"
 
 #include <cstddef>
 #include <mutex>
@@ -79,9 +80,13 @@ public:
 
     bool process(float* samples, std::size_t frames);
 
+    SpectrumAnalyzer::Bands getSpectrum();
+
+
 private:
     mutable std::mutex mutex_;
     DfxDsp dsp_;
+    SpectrumWorker spectrum_;
 
     bool enabled_ = false;
     bool muted_ = false;

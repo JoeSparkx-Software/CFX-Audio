@@ -376,3 +376,16 @@ add_test(
 set_tests_properties(spectrum_smoke PROPERTIES
     TIMEOUT 30
 )
+
+# Background spectrum analysis worker
+target_sources(CosmicSpectrum PRIVATE
+    ${REPO_ROOT}/native/engine/SpectrumWorker.cpp
+)
+
+target_link_libraries(CosmicSpectrum PUBLIC
+    Threads::Threads
+)
+
+target_link_libraries(CosmicAudioEngine PUBLIC
+    CosmicSpectrum
+)

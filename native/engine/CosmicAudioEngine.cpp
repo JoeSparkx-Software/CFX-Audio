@@ -329,6 +329,11 @@ DfxPreset CosmicAudioEngine::getPresetInfo(
     return dsp_.getPresetInfo(path);
 }
 
+SpectrumAnalyzer::Bands CosmicAudioEngine::getSpectrum()
+{
+    return spectrum_.snapshot();
+}
+
 bool CosmicAudioEngine::process(
     float* samples,
     std::size_t frames)
@@ -345,12 +350,15 @@ bool CosmicAudioEngine::process(
 
     if (muted_) {
         std::fill_n(samples, count, 0.0f);
+        spectrum_.push(samples, frames);
         return true;
     }
 
     // True DSP bypass: leave floating-point samples unchanged.
-    if (!enabled_)
+    if (!enabled_) {
+        spectrum_.push(samples, frames);
         return true;
+    }
 
     static_assert(std::is_same_v<int16_t, short>);
 
@@ -366,11 +374,15 @@ bool CosmicAudioEngine::process(
         0);
 
     // Preserve the original samples if DSP processing fails.
-    if (result != 0)
+    if (result != 0) {
+        spectrum_.push(samples, frames);
         return false;
+    }
 
     fxsound_linux::s16_to_f32_block(
         pcm.data(), samples, count);
+
+    spectrum_.push(samples, frames);
 
     return true;
 }

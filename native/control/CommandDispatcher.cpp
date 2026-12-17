@@ -224,6 +224,19 @@ Json CommandDispatcher::dispatch(
         };
     }
 
+    if (method == "spectrum.get") {
+        const auto bands = engine_.getSpectrum();
+
+        return {
+            {"sample_rate", SpectrumAnalyzer::SampleRate},
+            {"fft_size", SpectrumAnalyzer::FFTSize},
+            {"band_count", SpectrumAnalyzer::BandCount},
+            {"min_frequency", SpectrumAnalyzer::MinFrequency},
+            {"max_frequency", SpectrumAnalyzer::MaxFrequency},
+            {"bands", bands}
+        };
+    }
+
     if (method == "preset.list") {
         Json list = Json::array();
 
