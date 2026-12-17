@@ -23,7 +23,6 @@ pub fn gain_to_position(gain: f32) -> f32 {
     (MAX_GAIN - gain) / (MAX_GAIN - MIN_GAIN)
 }
 
-#[allow(dead_code)]
 pub fn position_to_gain(position: f32) -> f32 {
     let position = position.clamp(0.0, 1.0);
 

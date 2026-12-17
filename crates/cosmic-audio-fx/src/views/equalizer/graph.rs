@@ -2,8 +2,10 @@
 
 use super::geometry::{frequency_to_position, gain_to_position};
 
+use super::geometry::position_to_gain;
 use crate::message::Message;
 use crate::theme;
+use cosmic::widget::canvas::{Action, Event};
 
 use cosmic::iced::{Color, Pixels, Point, Rectangle, mouse};
 
@@ -13,6 +15,7 @@ use cosmic::{Renderer, Theme};
 
 #[derive(Debug, Clone)]
 pub struct Band {
+    pub index: usize,
     pub frequency: f32,
     pub gain: f32,
 }
@@ -36,12 +39,151 @@ fn frequency_label(frequency: f32) -> String {
     }
 }
 
+#[derive(Default)]
+pub struct GraphState {
+    hovered: Option<usize>,
+    dragging: Option<(usize, usize)>,
+}
+
+impl EqualizerGraph {
+    fn band_position(&self, band: &Band, bounds: Rectangle) -> Point {
+        let width = (bounds.width - 48.0).max(1.0);
+        let height = (bounds.height - 38.0).max(1.0);
+
+        Point::new(
+            30.0 + frequency_to_position(band.frequency) * width,
+            12.0 + gain_to_position(band.gain) * height,
+        )
+    }
+
+    fn hit_test(&self, position: Point, bounds: Rectangle) -> Option<usize> {
+        self.bands
+            .iter()
+            .map(|band| {
+                let point = self.band_position(band, bounds);
+
+                let distance = (position.x - point.x).powi(2) + (position.y - point.y).powi(2);
+
+                (band.index, distance)
+            })
+            .filter(|(_, distance)| *distance <= 100.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(index, _)| index)
+    }
+
+    fn drag_gain(&self, position: Point, bounds: Rectangle) -> f32 {
+        let height = (bounds.height - 38.0).max(1.0);
+        let normalized = (position.y - 12.0) / height;
+
+        (position_to_gain(normalized) * 10.0).round() / 10.0
+    }
+}
+
 impl Program<Message, Theme, Renderer> for EqualizerGraph {
-    type State = ();
+    type State = GraphState;
+
+    fn update(
+        &self,
+        state: &mut Self::State,
+        event: &Event,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> Option<Action<Message>> {
+        if !self.enabled {
+            state.dragging = None;
+            state.hovered = None;
+            return None;
+        }
+
+        // Cancel a drag if the EQ resolution changed.
+        if state
+            .dragging
+            .is_some_and(|(_, count)| count != self.bands.len())
+        {
+            state.dragging = None;
+        }
+
+        match event {
+            Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+                let position = cursor.position_in(bounds)?;
+
+                let index = self.hit_test(position, bounds)?;
+
+                state.dragging = Some((index, self.bands.len()));
+                state.hovered = Some(index);
+
+                Some(Action::publish(Message::EqualizerRedraw).and_capture())
+            }
+
+            Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                if let Some((index, count)) = state.dragging {
+                    let local = Point::new(position.x - bounds.x, position.y - bounds.y);
+
+                    let gain = self.drag_gain(local, bounds);
+
+                    return Some(
+                        Action::publish(Message::EqualizerGainChanged(count, index, gain))
+                            .and_capture(),
+                    );
+                }
+
+                let hovered = cursor
+                    .position_in(bounds)
+                    .and_then(|p| self.hit_test(p, bounds));
+
+                if hovered != state.hovered {
+                    state.hovered = hovered;
+
+                    return Some(Action::publish(Message::EqualizerRedraw));
+                }
+
+                None
+            }
+
+            Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if state.dragging.take().is_some() {
+                    return Some(Action::publish(Message::EqualizerRedraw).and_capture());
+                }
+
+                None
+            }
+
+            Event::Mouse(mouse::Event::CursorLeft) => {
+                state.dragging = None;
+                state.hovered = None;
+
+                Some(Action::publish(Message::EqualizerRedraw))
+            }
+
+            _ => None,
+        }
+    }
+
+    fn mouse_interaction(
+        &self,
+        state: &Self::State,
+        bounds: Rectangle,
+        cursor: mouse::Cursor,
+    ) -> mouse::Interaction {
+        if !self.enabled {
+            return mouse::Interaction::default();
+        }
+
+        if state.dragging.is_some()
+            || cursor
+                .position_in(bounds)
+                .and_then(|p| self.hit_test(p, bounds))
+                .is_some()
+        {
+            mouse::Interaction::Pointer
+        } else {
+            mouse::Interaction::default()
+        }
+    }
 
     fn draw(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
@@ -150,18 +292,46 @@ impl Program<Message, Theme, Renderer> for EqualizerGraph {
             frame.stroke(&curve, Stroke::default().with_width(1.8).with_color(accent));
         }
 
-        // Draw the individual band handles.
+        // Draw normal, hovered and active control points.
         let radius = if self.bands.len() > 20 { 3.5 } else { 4.5 };
 
-        for point in &points {
-            let handle = Path::circle(*point, radius);
+        for (band, point) in self.bands.iter().zip(&points) {
+            let active = self.enabled
+                && (state.hovered == Some(band.index)
+                    || state.dragging.is_some_and(|(index, _)| index == band.index));
+
+            let color = if active { theme::CYAN } else { accent };
+
+            if active {
+                frame.fill(
+                    &Path::circle(*point, radius + 5.0),
+                    Color { a: 0.12, ..color },
+                );
+            }
+
+            let handle = Path::circle(*point, if active { radius + 1.5 } else { radius });
 
             frame.fill(&handle, theme::PANEL);
 
-            frame.stroke(
-                &handle,
-                Stroke::default().with_width(1.8).with_color(accent),
-            );
+            frame.stroke(&handle, Stroke::default().with_width(1.8).with_color(color));
+
+            if active {
+                let label_x = (point.x - 45.0).clamp(left, (right - 100.0).max(left));
+
+                let label_y = if point.y - 22.0 > top {
+                    point.y - 22.0
+                } else {
+                    point.y + 10.0
+                };
+
+                frame.fill_text(Text {
+                    content: format!("{} Hz  {:+.1} dB", band.frequency.round(), band.gain,),
+                    position: Point::new(label_x, label_y),
+                    color: theme::CYAN,
+                    size: Pixels(11.0),
+                    ..Text::default()
+                });
+            }
         }
 
         // Frequency labels: omit intermediate labels when crowded.

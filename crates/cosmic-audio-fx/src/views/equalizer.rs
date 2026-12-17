@@ -35,11 +35,20 @@ pub fn view(app: &App) -> Element<'_, Message> {
         )
         .push(widget::text::body(format!("{} bands", status.equalizer.num_bands)).size(12));
 
+    let reset = widget::button::icon(widget::icon::from_name("edit-undo-symbolic"))
+        .icon_size(16)
+        .name("Reset equalizer")
+        .tooltip("Reset all band gains to 0 dB")
+        .on_press_maybe(status.power.then_some(Message::ResetEqualizer));
+
+    let heading = heading.push(reset);
+
     let bands = status
         .equalizer
         .bands
         .iter()
         .map(|band| Band {
+            index: band.index,
             frequency: band.frequency,
             gain: band.gain,
         })

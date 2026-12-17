@@ -17,6 +17,9 @@ pub enum Message {
     Tick,
     SelectPreset(String),
     EffectChanged(Effect, f32),
+    EqualizerGainChanged(usize, usize, f32),
+    EqualizerRedraw,
+    ResetEqualizer,
     Loaded(Result<Snapshot, String>),
 }
 
