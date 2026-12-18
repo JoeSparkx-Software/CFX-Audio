@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = "configure" ] &&
+   [ -d /run/systemd/system ] &&
+   [ -z "${DPKG_ROOT:-}" ]; then
+    deb-systemd-invoke --user daemon-reload || true
+fi
+
+exit 0
