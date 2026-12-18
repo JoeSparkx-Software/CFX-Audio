@@ -1,0 +1,45 @@
+# Acknowledgements
+
+Cosmic Audio FX is developed by JoeSparkx Software.
+
+## FxSound
+
+Cosmic Audio FX builds upon the open-source FxSound DSP engine.
+
+We acknowledge the original FxSound developers, their contributors,
+and the work that made the audio processing technology available
+to the open-source community.
+
+- Source: https://github.com/fxsound2/fxsound-app
+- Website: https://www.fxsound.com
+
+Original copyright and licence notices are retained in the
+relevant source files.
+
+## Linux technologies
+
+Cosmic Audio FX also relies on the following open-source projects
+and their supporting dependencies:
+
+- PipeWire
+- WirePlumber
+- libcosmic
+- Rust
+- nlohmann/json
+
+Their respective licences and copyright notices apply.
+
+## Ko-fi branding
+
+The Ko-fi branding assets included in `assets/branding/kofi`
+are supplied Ko-fi brand assets used to identify the project's
+optional donation link.
+
+Ko-fi branding remains the property of its respective owner.
+
+## Support development
+
+[![Support me on Ko-fi](../assets/branding/kofi/support_me_on_kofi_blue.png)](https://ko-fi.com/joesparkx)
+
+Donations are entirely optional. Cosmic Audio FX does not require
+payment to access its audio enhancement functionality.

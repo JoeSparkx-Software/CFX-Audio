@@ -4,7 +4,9 @@ mod presets;
 
 use crate::app::App;
 use crate::appearance::Motion;
+use crate::links::ProjectLink;
 use crate::message::{EngineAction, Message, SettingsPage};
+use crate::theme;
 use crate::updates::{INSTALLED_VERSION, UpdateChannel};
 
 use cosmic::iced::{Alignment, Length};
@@ -12,20 +14,20 @@ use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let mut navigation = widget::column::with_capacity(8)
-        .spacing(8)
+    let mut navigation = widget::column::with_capacity(9)
+        .spacing(5)
         .padding(12)
         .width(Length::Fixed(165.0));
 
     for page in SettingsPage::ALL {
         let item: Element<'_, Message> = if app.settings_page == page {
-            widget::button::suggested(page.label())
-                .width(Length::Fill)
+            theme::suggested_button(page.label())
+                .width(Length::Fixed(140.0))
                 .on_press(Message::SettingsPageSelected(page))
                 .into()
         } else {
-            widget::button::standard(page.label())
-                .width(Length::Fill)
+            theme::standard_button(page.label())
+                .width(Length::Fixed(140.0))
                 .on_press(Message::SettingsPageSelected(page))
                 .into()
         };
@@ -46,10 +48,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(close);
 
     let mut content = widget::column::with_capacity(8)
-        .spacing(16)
-        .padding(16)
-        .width(Length::Fill)
-        .push(heading);
+        .spacing(10)
+        .padding([0, 4])
+        .width(Length::Fill);
 
     content = match app.settings_page {
         SettingsPage::General => {
@@ -69,7 +70,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             let startup_control: Element<'_, Message> = match app.login_enabled {
                 Some(enabled) => {
-                    widget::button::standard(if enabled { "Enabled" } else { "Disabled" })
+                    theme::standard_button(if enabled { "Enabled" } else { "Disabled" })
                         .on_press_maybe(
                             (!app.login_busy).then_some(Message::SetLoginPreference(!enabled)),
                         )
@@ -78,7 +79,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
                 None if app.login_busy => widget::text::body("Checking...").into(),
 
-                None => widget::button::standard("Retry")
+                None => theme::standard_button("Retry")
                     .on_press(Message::LoadLoginPreference)
                     .into(),
             };
@@ -114,13 +115,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     "Audio processing continues when the application window closes.",
                 ))
                 .push(
-                    widget::button::standard("Restart audio engine").on_press_maybe(
+                    theme::standard_button("Restart audio engine").on_press_maybe(
                         controls_available
                             .then_some(Message::EngineActionRequested(EngineAction::Restart)),
                     ),
                 )
                 .push(
-                    widget::button::standard("Quit Cosmic Audio FX").on_press_maybe(
+                    theme::standard_button("Quit Cosmic Audio FX").on_press_maybe(
                         controls_available
                             .then_some(Message::EngineActionRequested(EngineAction::Quit)),
                     ),
@@ -135,7 +136,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 ));
 
             let routing_control: Element<'_, Message> = if let Some(status) = &app.status {
-                widget::button::standard(if status.auto_route {
+                theme::standard_button(if status.auto_route {
                     "Enabled"
                 } else {
                     "Disabled"
@@ -190,7 +191,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     "Playback device: {physical_output}"
                 )))
                 .push(
-                    widget::button::standard("Restart audio engine").on_press_maybe(
+                    theme::standard_button("Restart audio engine").on_press_maybe(
                         (app.status.is_some()
                             && app.engine_action.is_none()
                             && !app.starting_engine)
@@ -250,7 +251,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .spacing(12)
                         .push(widget::text::body("Show visualizer").width(Length::Fill))
                         .push(
-                            widget::button::standard(if app.appearance.visualizer {
+                            theme::standard_button(if app.appearance.visualizer {
                                 "Enabled"
                             } else {
                                 "Disabled"
@@ -269,11 +270,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 let action = available.then_some(Message::SetMotion(mode));
 
                 let item: Element<'_, Message> = if app.appearance.motion == mode {
-                    widget::button::suggested(mode.label())
+                    theme::suggested_button(mode.label())
                         .on_press_maybe(action)
                         .into()
                 } else {
-                    widget::button::standard(mode.label())
+                    theme::standard_button(mode.label())
                         .on_press_maybe(action)
                         .into()
                 };
@@ -291,7 +292,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .push(modes)
                 .push(widget::text::body(description))
                 .push(
-                    widget::button::standard("Restore defaults")
+                    theme::standard_button("Restore defaults")
                         .on_press_maybe(available.then_some(Message::ResetAppearance)),
                 );
 
@@ -305,12 +306,27 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             if app.appearance_locked {
                 content = content.push(widget::text::body(
-                    "Appearance preferences could not be loaded.                      Back up the configuration file and restart the application.",
+                    "Appearance preferences could not be loaded. Back up the configuration file and restart the application.",
                 ));
             }
 
             content
         }
+
+        SettingsPage::Applets => content
+            .push(widget::text::title3("Under development"))
+            .push(widget::text::body(
+                "Native desktop panel integration is planned for a future release.",
+            ))
+            .push(widget::text::body(
+                "COSMIC will be the first supported applet environment.",
+            ))
+            .push(widget::text::body(
+                "Additional desktop integrations may be developed by the community.",
+            ))
+            .push(widget::text::body(
+                "An applet is not required for background audio processing.",
+            )),
 
         SettingsPage::Updates => {
             content = content
@@ -332,13 +348,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     .then_some(Message::SetUpdateChannel(channel));
 
                 let button: Element<'_, Message> = if app.update_preferences.channel == channel {
-                    widget::button::suggested(label)
-                        .on_press_maybe(action)
-                        .into()
+                    theme::suggested_button(label).on_press_maybe(action).into()
                 } else {
-                    widget::button::standard(label)
-                        .on_press_maybe(action)
-                        .into()
+                    theme::standard_button(label).on_press_maybe(action).into()
                 };
 
                 channels = channels.push(button);
@@ -356,7 +368,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .spacing(12)
                         .push(widget::text::body("Check at startup").width(Length::Fill))
                         .push(
-                            widget::button::standard(if app.update_preferences.automatic {
+                            theme::standard_button(if app.update_preferences.automatic {
                                 "Enabled"
                             } else {
                                 "Disabled"
@@ -375,7 +387,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     "Automatic checks occur at most once every 24 hours.",
                 ))
                 .push(
-                    widget::button::suggested(if app.update_busy {
+                    theme::suggested_button(if app.update_busy {
                         "Checking..."
                     } else {
                         "Check for updates"
@@ -415,7 +427,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             if app.update_preferences_locked {
                 content = content.push(widget::text::body(
-                    "Saved update preferences could not be loaded.                      Automatic checking is disabled.",
+                    "Saved update preferences could not be loaded. Automatic checking is disabled.",
                 ));
             }
 
@@ -424,31 +436,158 @@ pub fn view(app: &App) -> Element<'_, Message> {
             }
 
             content.push(
-                widget::button::standard("View release notes and downloads")
+                theme::standard_button("View release notes and downloads")
                     .on_press(Message::OpenReleasePage),
             )
         }
 
-        SettingsPage::Support => content
-            .push(widget::text::title3("Support development"))
-            .push(widget::text::body(
-                "Cosmic Audio FX is free and open-source.",
-            ))
-            .push(widget::text::body(
-                "Optional donations help support continued development.",
-            )),
+        SettingsPage::Support => {
+            let kofi_logo = widget::icon::from_svg_bytes(
+                include_bytes!("../../../../../assets/branding/kofi/kofi_symbol.svg").as_slice(),
+            );
 
-        SettingsPage::About => content
-            .push(widget::text::title1("Cosmic Audio FX"))
-            .push(widget::text::body(concat!(
-                "Version ",
-                env!("CARGO_PKG_VERSION")
-            )))
-            .push(widget::text::body("Developed by JoeSparkx Software"))
-            .push(widget::text::body(
-                "Powered by the open-source FxSound DSP engine.",
-            ))
-            .push(widget::text::body("Licensed under AGPL-3.0-or-later.")),
+            let available = !app.project_link_busy;
+
+            let donation = widget::column::with_capacity(3)
+                .spacing(12)
+                .padding(16)
+                .width(Length::Fill)
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::icon(kofi_logo).size(44))
+                        .push(widget::text::title3("Buy me a coffee")),
+                )
+                .push(widget::text::body(
+                    "Optional donations support continued development, testing and maintenance of Cosmic Audio FX.",
+                ))
+                .push(
+                    theme::suggested_button("Support me on Ko-fi")
+                        .on_press_maybe(
+                            available.then_some(
+                                Message::OpenProjectLink(ProjectLink::KoFi),
+                            ),
+                        ),
+                );
+
+            content = content
+                .push(widget::text::body(
+                    "Cosmic Audio FX is free and open-source. All audio features are available without donations.",
+                ))
+                .push(
+                    widget::container(donation)
+                        .class(theme::panel_style())
+                        .width(Length::Fill),
+                )
+                .push(widget::text::title3("Contribute"))
+                .push(widget::text::body(
+                    "Bug reports, feedback and community contributions are welcome.",
+                ))
+                .push(
+                    widget::row::with_capacity(2)
+                        .spacing(8)
+                        .push(
+                            theme::standard_button("View project on GitHub")
+                                .on_press_maybe(
+                                    available.then_some(
+                                        Message::OpenProjectLink(
+                                            ProjectLink::Repository,
+                                        ),
+                                    ),
+                                ),
+                        )
+                        .push(
+                            theme::standard_button("Report a bug")
+                                .on_press_maybe(
+                                    available.then_some(
+                                        Message::OpenProjectLink(
+                                            ProjectLink::Issues,
+                                        ),
+                                    ),
+                                ),
+                        ),
+                );
+
+            if let Some(error) = &app.project_link_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            content
+        }
+
+        SettingsPage::About => {
+            let logo = widget::icon::from_svg_bytes(
+                include_bytes!("../../../../../assets/icons/cosmic-audio-fx.svg").as_slice(),
+            );
+
+            let available = !app.project_link_busy;
+
+            content = content
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::icon(logo).size(56))
+                        .push(
+                            widget::column::with_capacity(2)
+                                .spacing(4)
+                                .push(widget::text::title1("Cosmic Audio FX"))
+                                .push(widget::text::body(concat!(
+                                    "Version ",
+                                    env!("CARGO_PKG_VERSION")
+                                ))),
+                        ),
+                )
+                .push(widget::text::body(
+                    "Developed by JoeSparkx Software",
+                ))
+                .push(widget::text::body(
+                    "System-wide audio enhancement for Linux, built with Rust, libcosmic and PipeWire.",
+                ))
+                .push(widget::text::title3("Acknowledgements"))
+                .push(widget::text::body(
+                    "Powered by the open-source FxSound DSP engine. With thanks to the FxSound project, its contributors and the wider open-source community.",
+                ))
+                .push(
+                    theme::standard_button("FxSound project")
+                        .on_press_maybe(
+                            available.then_some(
+                                Message::OpenProjectLink(ProjectLink::FxSound),
+                            ),
+                        ),
+                )
+                .push(widget::text::title3("Licence"))
+                .push(widget::text::body(
+                    "GNU Affero General Public License — AGPL-3.0-or-later.",
+                ))
+                .push(
+                    widget::row::with_capacity(2)
+                        .spacing(8)
+                        .push(
+                            theme::standard_button("View licence")
+                                .on_press_maybe(
+                                    available.then_some(
+                                        Message::OpenProjectLink(ProjectLink::License),
+                                    ),
+                                ),
+                        )
+                        .push(
+                            theme::standard_button("Source code")
+                                .on_press_maybe(
+                                    available.then_some(
+                                        Message::OpenProjectLink(ProjectLink::Repository),
+                                    ),
+                                ),
+                        ),
+                );
+
+            if let Some(error) = &app.project_link_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            content
+        }
     };
 
     widget::row::with_capacity(2)
@@ -457,6 +596,18 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .width(Length::Fill)
         .height(Length::Fill)
         .push(navigation)
-        .push(widget::scrollable(content).width(Length::Fill))
+        .push(
+            widget::column::with_capacity(2)
+                .spacing(12)
+                .padding([12, 16])
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .push(heading)
+                .push(
+                    widget::scrollable(content)
+                        .width(Length::Fill)
+                        .height(Length::Fill),
+                ),
+        )
         .into()
 }

@@ -70,6 +70,8 @@ pub struct App {
     pub error: Option<String>,
 
     pub settings_open: bool,
+    pub project_link_error: Option<String>,
+    pub project_link_busy: bool,
     pub login_enabled: Option<bool>,
     pub login_busy: bool,
     pub login_error: Option<String>,
@@ -159,6 +161,8 @@ impl cosmic::Application for App {
             pending_start_engine: false,
             error: None,
             settings_open: false,
+            project_link_error: None,
+            project_link_busy: false,
             login_enabled: None,
             login_busy: false,
             login_error: None,
@@ -488,6 +492,35 @@ impl cosmic::Application for App {
             Message::ReleasePageOpened(result) => {
                 if let Err(error) = result {
                     self.update_error = Some(error);
+                }
+
+                Task::none()
+            }
+
+            Message::OpenProjectLink(link) => {
+                if self.project_link_busy {
+                    return Task::none();
+                }
+
+                self.project_link_error = None;
+                self.project_link_busy = true;
+
+                cosmic::iced::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || link.open())
+                            .await
+                            .map_err(|error| error.to_string())
+                            .and_then(|result| result)
+                    },
+                    |result| cosmic::Action::App(Message::ProjectLinkOpened(result)),
+                )
+            }
+
+            Message::ProjectLinkOpened(result) => {
+                self.project_link_busy = false;
+
+                if let Err(error) = result {
+                    self.project_link_error = Some(error);
                 }
 
                 Task::none()

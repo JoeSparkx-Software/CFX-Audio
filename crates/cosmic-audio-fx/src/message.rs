@@ -30,6 +30,8 @@ pub enum PresetAction {
 
 #[derive(Debug, Clone)]
 pub enum Message {
+    OpenProjectLink(crate::links::ProjectLink),
+    ProjectLinkOpened(Result<(), String>),
     TogglePower,
     CheckUpdates,
     SetUpdateChannel(UpdateChannel),
@@ -80,18 +82,20 @@ pub enum SettingsPage {
     Presets,
     Equalizer,
     Appearance,
+    Applets,
     Updates,
     Support,
     About,
 }
 
 impl SettingsPage {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::General,
         Self::Audio,
         Self::Presets,
         Self::Equalizer,
         Self::Appearance,
+        Self::Applets,
         Self::Updates,
         Self::Support,
         Self::About,
@@ -104,6 +108,7 @@ impl SettingsPage {
             Self::Presets => "Presets",
             Self::Equalizer => "Equalizer",
             Self::Appearance => "Appearance",
+            Self::Applets => "Applets",
             Self::Updates => "Updates",
             Self::Support => "Support",
             Self::About => "About",

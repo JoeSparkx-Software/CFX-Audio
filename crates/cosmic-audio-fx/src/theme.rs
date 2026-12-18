@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use cosmic::cosmic_theme::{
-    Density, ThemeBuilder,
+    Density, Roundness, ThemeBuilder,
     palette::{Srgb, Srgba},
 };
 
@@ -48,6 +48,7 @@ pub fn application_theme() -> Theme {
         .success(rgb(CYAN))
         .neutral_tint(rgb(TRACK))
         .spacing(Density::Compact.into())
+        .corner_radii(Roundness::SlightlyRound.into())
         .build();
 
     theme.name = "Cosmic Audio FX".into();
@@ -141,4 +142,20 @@ pub fn control_style<'a>() -> cosmic::theme::Container<'a> {
 
         ..Default::default()
     })
+}
+
+pub fn standard_button<'a, Message>(
+    label: impl Into<std::borrow::Cow<'a, str>>,
+) -> cosmic::widget::button::TextButton<'a, Message> {
+    cosmic::widget::button::standard(label)
+        .height(cosmic::iced::Length::Fixed(30.0))
+        .padding(cosmic::iced::Padding::from([0, 12]))
+}
+
+pub fn suggested_button<'a, Message>(
+    label: impl Into<std::borrow::Cow<'a, str>>,
+) -> cosmic::widget::button::TextButton<'a, Message> {
+    cosmic::widget::button::suggested(label)
+        .height(cosmic::iced::Length::Fixed(30.0))
+        .padding(cosmic::iced::Padding::from([0, 12]))
 }

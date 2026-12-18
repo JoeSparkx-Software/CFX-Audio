@@ -2,6 +2,7 @@
 
 mod app;
 mod appearance;
+mod links;
 mod message;
 mod spectrum;
 mod theme;

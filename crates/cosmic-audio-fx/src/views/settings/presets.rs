@@ -2,6 +2,7 @@
 
 use crate::app::App;
 use crate::message::{Message, PresetAction};
+use crate::theme;
 
 use cosmic::iced::Length;
 use cosmic::prelude::*;
@@ -49,10 +50,10 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 widget::row::with_capacity(2)
                     .spacing(8)
                     .push(
-                        widget::button::suggested("Confirm")
+                        theme::suggested_button("Confirm")
                             .on_press_maybe(available.then_some(Message::ConfirmPresetAction)),
                     )
-                    .push(widget::button::standard("Cancel").on_press(Message::CancelPresetAction)),
+                    .push(theme::standard_button("Cancel").on_press(Message::CancelPresetAction)),
             )
             .into();
     }
@@ -81,7 +82,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .any(|preset| preset.name == app.preset_name);
 
     content = content.push(
-        widget::button::suggested("Save as new preset").on_press_maybe(
+        theme::suggested_button("Save as new preset").on_press_maybe(
             (available && enabled && name_valid).then(|| {
                 Message::RequestPresetAction(PresetAction::Create(app.preset_name.clone()))
             }),
@@ -95,13 +96,13 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
         content = content
             .push(
-                widget::button::standard("Overwrite with current settings").on_press_maybe(
+                theme::standard_button("Overwrite with current settings").on_press_maybe(
                     (available && enabled)
                         .then(|| Message::RequestPresetAction(PresetAction::Update(name.clone()))),
                 ),
             )
             .push(
-                widget::button::standard("Rename to entered name").on_press_maybe(
+                theme::standard_button("Rename to entered name").on_press_maybe(
                     (available && name_valid).then(|| {
                         Message::RequestPresetAction(PresetAction::Rename(
                             name.clone(),
@@ -110,7 +111,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     }),
                 ),
             )
-            .push(widget::button::standard("Delete preset").on_press_maybe(
+            .push(theme::standard_button("Delete preset").on_press_maybe(
                 available.then(|| Message::RequestPresetAction(PresetAction::Delete(name.clone()))),
             ));
     } else {
