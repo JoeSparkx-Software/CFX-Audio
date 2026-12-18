@@ -218,3 +218,140 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  package-rpm:
+    name: Fedora RPM package
+    needs: [native, rust]
+    if: >-
+      github.event_name != 'pull_request' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        github.ref == 'refs/heads/feature/linux-engine-integration' ||
+        startsWith(github.ref, 'refs/heads/release/')
+      )
+    runs-on: ubuntu-24.04
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    timeout-minutes: 60
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+
+    steps:
+      - name: Install checkout dependencies
+        run: |
+          dnf install -y git ca-certificates
+
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install build and packaging dependencies
+        run: |
+          dnf install -y \
+            gcc \
+            gcc-c++ \
+            cmake \
+            ninja-build \
+            pkgconf-pkg-config \
+            rsync \
+            python3 \
+            rust \
+            cargo \
+            pipewire-devel \
+            systemd-devel \
+            json-devel \
+            wayland-devel \
+            libxkbcommon-devel \
+            libxkbcommon-x11-devel \
+            libX11-devel \
+            libXi-devel \
+            libXcursor-devel \
+            libXrandr-devel \
+            fontconfig-devel \
+            freetype-devel \
+            dbus-devel \
+            desktop-file-utils \
+            systemd-rpm-macros \
+            rpm-build \
+            redhat-rpm-config
+
+      - name: Check toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cmake --version
+          rpm --version
+
+      - name: Build native release
+        run: |
+          cmake -S linux -B build-package-native \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cosmic-audio-fx/presets/factory
+
+          cmake --build build-package-native --parallel 2
+
+          ctest --test-dir build-package-native \
+            --output-on-failure \
+            --no-tests=error
+
+      - name: Build graphical application
+        run: cargo build --release --locked -p cosmic-audio-fx
+
+      - name: Stage application
+        run: |
+          STAGE="$(mktemp -d /tmp/cafx-package.XXXXXX)"
+
+          DESTDIR="$STAGE" cmake --install build-package-native
+
+          ./packaging/stage-desktop.sh "$STAGE"
+
+          desktop-file-validate \
+            "$STAGE/usr/share/applications/"*.desktop
+
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Generate RPM package
+        run: |
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+
+          RELEASE="0.1.alpha1.ci${GITHUB_RUN_NUMBER}"
+
+          ./packaging/rpm/build-rpm.sh \
+            "$STAGE" "$VERSION" "$RELEASE"
+
+      - name: Verify RPM package
+        run: |
+          RPM="$(find dist -maxdepth 1 -name '*.rpm' -print -quit)"
+
+          test -n "$RPM"
+
+          rpm -qpi "$RPM"
+          rpm -qpl "$RPM"
+          rpm -qpR "$RPM"
+          rpm -qp --scripts "$RPM"
+
+          dnf -y --setopt=tsflags=test install "./$RPM"
+
+          cd dist
+          sha256sum *.rpm > SHA256SUMS
+
+      - name: Upload RPM package
+        uses: actions/upload-artifact@v7
+        with:
+          name: cosmic-audio-fx-rpm-x86_64
+          path: |
+            dist/*.rpm
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
