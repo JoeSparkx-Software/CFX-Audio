@@ -5,6 +5,7 @@ mod presets;
 use crate::app::App;
 use crate::appearance::Motion;
 use crate::message::{EngineAction, Message, SettingsPage};
+use crate::updates::{INSTALLED_VERSION, UpdateChannel};
 
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
@@ -311,13 +312,82 @@ pub fn view(app: &App) -> Element<'_, Message> {
             content
         }
 
-        SettingsPage::Updates => content
-            .push(widget::text::title3("Software updates"))
-            .push(widget::text::body(concat!(
-                "Installed version: ",
-                env!("CARGO_PKG_VERSION")
-            )))
-            .push(widget::text::body("Update checking not yet implemented.")),
+        SettingsPage::Updates => {
+            content = content
+                .push(widget::text::title3("Software updates"))
+                .push(widget::text::body(format!(
+                    "Installed version: {INSTALLED_VERSION}"
+                )))
+                .push(widget::text::title3("Release channel"));
+
+            let mut channels = widget::row::with_capacity(2).spacing(8);
+
+            for (channel, label) in [
+                (UpdateChannel::Stable, "Stable"),
+                (UpdateChannel::Preview, "Preview"),
+            ] {
+                let action = (!app.update_busy).then_some(Message::SetUpdateChannel(channel));
+
+                let button: Element<'_, Message> = if app.update_channel == channel {
+                    widget::button::suggested(label)
+                        .on_press_maybe(action)
+                        .into()
+                } else {
+                    widget::button::standard(label)
+                        .on_press_maybe(action)
+                        .into()
+                };
+
+                channels = channels.push(button);
+            }
+
+            content = content
+                .push(channels)
+                .push(widget::text::body(match app.update_channel {
+                    UpdateChannel::Stable => "Production releases only.",
+                    UpdateChannel::Preview => "Includes alpha, beta and release candidates.",
+                }))
+                .push(
+                    widget::button::suggested(if app.update_busy {
+                        "Checking..."
+                    } else {
+                        "Check for updates"
+                    })
+                    .on_press_maybe((!app.update_busy).then_some(Message::CheckUpdates)),
+                );
+
+            if let Some(report) = &app.update_report {
+                if let Some(release) = &report.latest {
+                    let description = if report.available {
+                        format!("Update available: {}", release.version)
+                    } else {
+                        "No newer release available".into()
+                    };
+
+                    content =
+                        content
+                            .push(widget::text::title3(description))
+                            .push(widget::text::body(format!(
+                                "Latest {}release: {}",
+                                if release.prerelease { "preview " } else { "" },
+                                release.version,
+                            )));
+                } else {
+                    content = content.push(widget::text::body(
+                        "No compatible published releases found for this channel.",
+                    ));
+                }
+            }
+
+            if let Some(error) = &app.update_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            content.push(
+                widget::button::standard("View release notes and downloads")
+                    .on_press(Message::OpenReleasePage),
+            )
+        }
 
         SettingsPage::Support => content
             .push(widget::text::title3("Support development"))

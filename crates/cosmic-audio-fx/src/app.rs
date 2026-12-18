@@ -3,6 +3,7 @@
 use crate::appearance::Appearance;
 use crate::message::{EngineAction, Message, PresetAction, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
+use crate::updates::{self, UpdateChannel, UpdateReport};
 use crate::views;
 
 use cosmic::app::Task;
@@ -51,6 +52,11 @@ pub struct App {
     pub appearance_busy: bool,
     pub appearance_locked: bool,
     pub appearance_error: Option<String>,
+
+    pub update_channel: UpdateChannel,
+    pub update_report: Option<UpdateReport>,
+    pub update_busy: bool,
+    pub update_error: Option<String>,
 
     pub busy: bool,
     pub starting_engine: bool,
@@ -124,6 +130,10 @@ impl cosmic::Application for App {
             appearance,
             appearance_busy: false,
             appearance_locked,
+            update_channel: UpdateChannel::default(),
+            update_report: None,
+            update_busy: false,
+            update_error: None,
             appearance_error,
             busy: false,
             starting_engine: false,
@@ -351,6 +361,61 @@ impl cosmic::Application for App {
                     Err(error) => {
                         self.appearance_error = Some(error);
                     }
+                }
+
+                Task::none()
+            }
+
+            Message::SetUpdateChannel(channel) => {
+                if !self.update_busy {
+                    self.update_channel = channel;
+                    self.update_report = None;
+                    self.update_error = None;
+                }
+
+                Task::none()
+            }
+
+            Message::CheckUpdates => self.check_updates(),
+
+            Message::UpdatesChecked(result) => {
+                self.update_busy = false;
+
+                match result {
+                    Ok(report) => {
+                        self.update_report = Some(report);
+                        self.update_error = None;
+                    }
+
+                    Err(error) => {
+                        self.update_error = Some(error);
+                        self.update_report = None;
+                    }
+                }
+
+                Task::none()
+            }
+
+            Message::OpenReleasePage => {
+                let release = self
+                    .update_report
+                    .as_ref()
+                    .and_then(|report| report.latest.clone());
+
+                cosmic::iced::Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || updates::open_release(release))
+                            .await
+                            .map_err(|error| error.to_string())
+                            .and_then(|result| result)
+                    },
+                    |result| cosmic::Action::App(Message::ReleasePageOpened(result)),
+                )
+            }
+
+            Message::ReleasePageOpened(result) => {
+                if let Err(error) = result {
+                    self.update_error = Some(error);
                 }
 
                 Task::none()
@@ -651,6 +716,28 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn check_updates(&mut self) -> Task<Message> {
+        if self.update_busy {
+            return Task::none();
+        }
+
+        self.update_busy = true;
+        self.update_error = None;
+        self.update_report = None;
+
+        let channel = self.update_channel;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || updates::check(channel))
+                    .await
+                    .map_err(|error| error.to_string())
+                    .and_then(|result| result)
+            },
+            |result| cosmic::Action::App(Message::UpdatesChecked(result)),
+        )
+    }
+
     fn save_appearance(&mut self, preferences: Appearance) -> Task<Message> {
         if self.appearance_busy || self.appearance_locked {
             return Task::none();

@@ -5,6 +5,7 @@ mod appearance;
 mod message;
 mod spectrum;
 mod theme;
+mod updates;
 mod views;
 
 use app::App;
