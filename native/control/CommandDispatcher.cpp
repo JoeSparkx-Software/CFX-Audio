@@ -170,6 +170,20 @@ CommandDispatcher::CommandDispatcher(
 {
 }
 
+void CommandDispatcher::loadCustomPresets(
+    const std::filesystem::path& path)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    std::set<std::string> factoryNames;
+
+    for (const auto& preset : presets_.entries())
+        factoryNames.insert(toUtf8(preset.name));
+
+    customPresets_.emplace(
+        path, std::move(factoryNames));
+}
+
 Json CommandDispatcher::execute(const Json& request)
 {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -294,7 +308,75 @@ Json CommandDispatcher::dispatch(
             });
         }
 
+        if (customPresets_) {
+            const auto& custom = customPresets_->entries();
+
+            for (auto it = custom.begin();
+                 it != custom.end(); ++it)
+            {
+                list.push_back({
+                    {"name", it.key()},
+                    {"factory", false}
+                });
+            }
+        }
+
         return list;
+    }
+
+    if (method == "preset.create" ||
+        method == "preset.update" ||
+        method == "preset.rename" ||
+        method == "preset.delete")
+    {
+        if (!customPresets_)
+            throw std::runtime_error(
+                "Custom preset storage unavailable");
+
+        const auto name =
+            params.at("name").get<std::string>();
+
+        if (method == "preset.create" ||
+            method == "preset.update")
+        {
+            if (!engine_.isEnabled())
+                throw std::runtime_error(
+                    "Enhancement must be enabled");
+
+            const auto sound = getStatus();
+
+            if (method == "preset.create")
+                customPresets_->create(name, sound);
+            else
+                customPresets_->update(name, sound);
+
+            selectedPreset_ = name;
+            modified_ = false;
+        }
+        else if (method == "preset.rename") {
+            const auto newName =
+                params.at("new_name").get<std::string>();
+
+            customPresets_->rename(name, newName);
+
+            if (selectedPreset_ == name)
+                selectedPreset_ = newName;
+        }
+        else {
+            customPresets_->remove(name);
+
+            if (selectedPreset_ == name) {
+                selectedPreset_.clear();
+                modified_ = true;
+            }
+        }
+
+        return {
+            {"success", true},
+            {"preset", selectedPreset_.empty()
+                ? Json(nullptr)
+                : Json(selectedPreset_)}
+        };
     }
 
     if (method == "preset.set") {
@@ -304,6 +386,27 @@ Json CommandDispatcher::dispatch(
         if (!engine_.isEnabled())
             throw std::runtime_error(
                 "Enhancement must be enabled");
+
+        if (customPresets_ &&
+            customPresets_->contains(name))
+        {
+            const auto sound =
+                customPresets_->get(name);
+
+            auto settings = getStatus();
+
+            settings["effects"] = sound.at("effects");
+            settings["equalizer"] = sound.at("equalizer");
+            settings["preset"] = name;
+            settings["modified"] = false;
+
+            applySettingsWithRollback(settings);
+
+            return {
+                {"success", true},
+                {"preset", selectedPreset_}
+            };
+        }
 
         const auto* preset =
             presets_.find(fromUtf8(name));
@@ -566,6 +669,12 @@ void CommandDispatcher::restoreSettings(const Json& settings)
 {
     std::lock_guard<std::mutex> lock(mutex_);
 
+    applySettingsWithRollback(settings);
+}
+
+void CommandDispatcher::applySettingsWithRollback(
+    const Json& settings)
+{
     const auto previous = getStatus();
 
     try {
@@ -658,12 +767,36 @@ void CommandDispatcher::applySettings(const Json& settings)
     // Restore the saved power state after applying all controls.
     engine_.setEnabled(true);
 
+    bool missingPreset = false;
+
     if (preset.is_null()) {
         selectedPreset_.clear();
     } else {
-        dispatch("preset.set", {
-            {"name", preset}
-        });
+        const auto name = preset.get<std::string>();
+
+        if (const auto* factory =
+                presets_.find(fromUtf8(name)))
+        {
+            if (!engine_.loadPreset(
+                    factory->path.wstring()))
+            {
+                throw std::runtime_error(
+                    "Preset loading failed");
+            }
+
+            selectedPreset_ = name;
+        }
+        else if (customPresets_ &&
+                 customPresets_->contains(name))
+        {
+            selectedPreset_ = name;
+        }
+        else {
+            // Keep saved sound values even if the named
+            // preset was renamed, removed or unavailable.
+            selectedPreset_.clear();
+            missingPreset = true;
+        }
     }
 
     dispatch("effects.set", {
@@ -698,7 +831,7 @@ void CommandDispatcher::applySettings(const Json& settings)
         {"value", eq.at("volume_leveling")}
     });
 
-    modified_ = modified;
+    modified_ = modified || missingPreset;
     autoRoute_ = autoRoute;
 
     engine_.setEnabled(power);

@@ -3,6 +3,8 @@
 #include "CommandDispatcher.h"
 
 #include <cmath>
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 
 using namespace cosmic_audio_fx;
@@ -274,6 +276,200 @@ int main(int argc, char** argv)
 
     check(dispatcher.snapshotSettings() == restored,
           "Failed restoration preserves current settings");
+
+
+    char presetDirectory[] = "/tmp/cafx-presets-XXXXXX";
+
+    if (!::mkdtemp(presetDirectory))
+        return 4;
+
+    struct PresetCleanup {
+        std::filesystem::path path;
+
+        ~PresetCleanup()
+        {
+            std::error_code error;
+            std::filesystem::remove_all(path, error);
+        }
+    } presetCleanup{presetDirectory};
+
+    const auto presetPath =
+        presetCleanup.path / "presets.json";
+
+    dispatcher.loadCustomPresets(presetPath);
+
+    call("power.set", {{"enabled", true}});
+
+    call("preset.set", {{"name", "Music"}});
+
+    call("eq.count.set", {{"count", 15}});
+
+    call("effects.set", {
+        {"effects", {{"bass", 7.5}}}
+    });
+
+    call("eq.gains.set", {
+        {"bands", {{"0", 3.0}}}
+    });
+
+    response = call("preset.create", {
+        {"name", "Test Headphones"}
+    });
+
+    check(response.contains("result"),
+          "Custom preset created through IPC");
+
+    const auto customSaved =
+        dispatcher.snapshotSettings();
+
+    check(customSaved["preset"] == "Test Headphones" &&
+          customSaved["modified"] == false,
+          "New custom preset selected and unmodified");
+
+    response = call("preset.list");
+
+    bool customListed = false;
+
+    for (const auto& item : response["result"]) {
+        if (item["name"] == "Test Headphones" &&
+            item["factory"] == false)
+        {
+            customListed = true;
+        }
+    }
+
+    check(customListed,
+          "Custom preset appears in catalogue");
+
+    check(response["result"].size() == 13,
+          "Factory presets retained");
+
+    response = call("preset.create", {
+        {"name", "Test Headphones"}
+    });
+
+    check(response.contains("error"),
+          "Duplicate custom preset rejected");
+
+    response = call("preset.update", {
+        {"name", "Music"}
+    });
+
+    check(response.contains("error"),
+          "Factory preset overwrite rejected");
+
+    call("preset.set", {{"name", "Bass Boost"}});
+
+    response = call("preset.set", {
+        {"name", "Test Headphones"}
+    });
+
+    check(response.contains("result"),
+          "Custom preset loaded");
+
+    auto customLoaded =
+        dispatcher.snapshotSettings();
+
+    check(std::abs(
+              customLoaded["effects"]["bass"].get<float>()
+              - 7.5f) < 0.01f,
+          "Custom DSP effects restored");
+
+    check(customLoaded["equalizer"]["num_bands"] == 15,
+          "Custom EQ resolution restored");
+
+    check(std::abs(
+              customLoaded["equalizer"]["bands"][0]["gain"]
+                  .get<float>() - 3.0f) < 0.01f,
+          "Custom EQ gain restored");
+
+    check(customLoaded["auto_route"] ==
+              customSaved["auto_route"],
+          "Preset preserves automatic routing");
+
+    check(customLoaded["power"] == true,
+          "Preset preserves active enhancement");
+
+    call("effects.set", {
+        {"effects", {{"bass", 5.0}}}
+    });
+
+    response = call("preset.update", {
+        {"name", "Test Headphones"}
+    });
+
+    check(response.contains("result"),
+          "Custom preset overwritten");
+
+    response = call("preset.rename", {
+        {"name", "Test Headphones"},
+        {"new_name", "Renamed Headphones"}
+    });
+
+    check(response.contains("result"),
+          "Custom preset renamed");
+
+    const auto renamed =
+        dispatcher.snapshotSettings();
+
+    check(renamed["preset"] == "Renamed Headphones",
+          "Selected preset follows rename");
+
+    // Simulate a new dispatcher loading the stored library.
+    CommandDispatcher reopened(engine, catalog);
+
+    reopened.loadCustomPresets(presetPath);
+    reopened.restoreSettings(renamed);
+
+    const auto reopenedState =
+        reopened.snapshotSettings();
+
+    check(reopenedState["preset"] == "Renamed Headphones",
+          "Custom selection restored after reopening");
+
+    auto persisted = reopened.execute({
+        {"id", 1},
+        {"method", "preset.set"},
+        {"params", {{"name", "Renamed Headphones"}}}
+    });
+
+    check(persisted.contains("result"),
+          "Stored custom preset remains selectable");
+
+    check(std::abs(
+              engine.getEffect(CosmicAudioEngine::Effect::Bass)
+              - 5.0f) < 0.01f,
+          "Overwritten DSP values persisted");
+
+    response = call("preset.delete", {
+        {"name", "Renamed Headphones"}
+    });
+
+    check(response.contains("result"),
+          "Custom preset deleted");
+
+    const auto afterDelete =
+        dispatcher.snapshotSettings();
+
+    check(afterDelete["preset"].is_null(),
+          "Deleted preset selection cleared");
+
+    check(afterDelete["effects"] == renamed["effects"],
+          "Deleting preset preserves active sound");
+
+    dispatcher.restoreSettings(renamed);
+
+    const auto missing =
+        dispatcher.snapshotSettings();
+
+    check(missing["preset"].is_null() &&
+          missing["effects"] == renamed["effects"],
+          "Missing saved preset preserves sound settings");
+
+    response = call("preset.list");
+
+    check(response["result"].size() == 12,
+          "Factory catalogue remains intact");
 
     std::cout << "\nFinal status:\n"
               << call("status.get").dump(2)

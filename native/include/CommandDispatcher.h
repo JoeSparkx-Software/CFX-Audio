@@ -4,6 +4,8 @@
 
 #include "CosmicAudioEngine.h"
 #include "PresetCatalog.h"
+#include "CustomPresetStore.h"
+#include <optional>
 
 #include <nlohmann/json.hpp>
 #include <functional>
@@ -26,6 +28,8 @@ public:
     nlohmann::json execute(
         const nlohmann::json& request);
 
+    void loadCustomPresets(const std::filesystem::path& path);
+
     nlohmann::json snapshotSettings();
     void restoreSettings(const nlohmann::json& settings);
 
@@ -36,9 +40,12 @@ private:
 
     nlohmann::json getStatus();
     void applySettings(const nlohmann::json& settings);
+    void applySettingsWithRollback(
+        const nlohmann::json& settings);
 
     CosmicAudioEngine& engine_;
     const PresetCatalog& presets_;
+    std::optional<CustomPresetStore> customPresets_;
     DeviceProvider devices_;
     DeviceSelector selectDevice_;
 

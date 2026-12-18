@@ -319,6 +319,17 @@ int main(int argc, char** argv)
                 return false;
             });
 
+        try {
+            dispatcher.loadCustomPresets(
+                cosmic_audio_fx::CustomPresetStore::defaultPath());
+
+            std::cout << "[presets] custom library loaded\n";
+        } catch (const std::exception& error) {
+            std::cerr << "[presets] cannot load: "
+                      << error.what()
+                      << "\n[presets] custom storage unavailable\n";
+        }
+
         std::optional<SettingsStore> settingsStore;
         std::optional<Json> savedSettings;
         std::string preferredOutput;
