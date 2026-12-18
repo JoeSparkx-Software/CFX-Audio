@@ -16,6 +16,12 @@
 #include <filesystem>
 #include <iostream>
 #include <thread>
+#include <cerrno>
+#include <stdexcept>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace pw = fxsound_linux;
 
@@ -112,6 +118,75 @@ private:
     std::thread worker_;
 };
 
+class EngineAlreadyRunning final : public std::runtime_error {
+public:
+    using std::runtime_error::runtime_error;
+};
+
+class EngineInstanceLock final {
+public:
+    EngineInstanceLock()
+    {
+        const auto directory =
+            cosmic_audio_fx::ControlServer::socketPath().parent_path();
+
+        if (::mkdir(directory.c_str(), 0700) < 0 &&
+            errno != EEXIST)
+        {
+            throw std::runtime_error(
+                "Cannot create engine runtime directory");
+        }
+
+        struct stat info{};
+
+        if (::lstat(directory.c_str(), &info) < 0 ||
+            !S_ISDIR(info.st_mode) ||
+            info.st_uid != ::geteuid() ||
+            (info.st_mode & 0077) != 0)
+        {
+            throw std::runtime_error(
+                "Unsafe engine runtime directory");
+        }
+
+        const auto path = directory / "engine.lock";
+
+        fd_ = ::open(
+            path.c_str(),
+            O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW,
+            0600);
+
+        if (fd_ < 0)
+            throw std::runtime_error(
+                "Cannot open engine lock");
+
+        if (::flock(fd_, LOCK_EX | LOCK_NB) < 0) {
+            const int error = errno;
+
+            ::close(fd_);
+            fd_ = -1;
+
+            if (error == EWOULDBLOCK || error == EAGAIN)
+                throw EngineAlreadyRunning(
+                    "Cosmic Audio FX is already running");
+
+            throw std::runtime_error(
+                "Cannot acquire engine lock");
+        }
+    }
+
+    ~EngineInstanceLock()
+    {
+        if (fd_ >= 0)
+            ::close(fd_);
+    }
+
+    EngineInstanceLock(const EngineInstanceLock&) = delete;
+    EngineInstanceLock& operator=(const EngineInstanceLock&) = delete;
+
+private:
+    int fd_ = -1;
+};
+
 volatile std::sig_atomic_t running = 1;
 
 void stopHandler(int)
@@ -150,6 +225,8 @@ int main(int argc, char** argv)
     }
 
     try {
+        EngineInstanceLock instanceLock;
+
         CosmicAudioEngine engine;
 
         if (!preset.empty()) {
@@ -447,6 +524,10 @@ int main(int argc, char** argv)
             autosave->stop();
 
         return processingErrors == 0 ? 0 : 4;
+
+    } catch (const EngineAlreadyRunning& error) {
+        std::cerr << error.what() << '\n';
+        return 6;
 
     } catch (const std::exception& e) {
         std::cerr << "Engine error: " << e.what() << '\n';
