@@ -17,5 +17,5 @@ repository = "https://github.com/JoeSparkx-Software/Cosmic-Audio-FX"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-libcosmic = { git = "https://github.com/pop-os/libcosmic.git", rev = "b3ce212e93c56e12686626cbf28c9b8a845be7e0", default-features = false, features = ["wayland", "tokio", "a11y", "dbus-config", "wgpu", "xdg-portal"] }
+libcosmic = { git = "https://github.com/pop-os/libcosmic.git", rev = "b3ce212e93c56e12686626cbf28c9b8a845be7e0", default-features = false, features = ["wayland", "x11", "tokio", "a11y", "dbus-config", "wgpu", "xdg-portal"] }
 tokio = { version = "1", features = ["rt", "sync"] }
