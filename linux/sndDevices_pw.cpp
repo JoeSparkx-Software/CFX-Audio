@@ -191,11 +191,17 @@ void writePrevSinkFile(const std::string& name) {
   if (f) { fprintf(f, "%s\n", name.c_str()); fclose(f); }
 }
 
-// Extract {"name": "..."} from a metadata JSON value (spa_json 1.6 API).
+// Extract {"name": "..."} using the compatible PipeWire SPA JSON API.
 std::string jsonNameValue(const char* json) {
   if (!json) return "";
+
+  struct spa_json root;
   struct spa_json it[2];
-  if (spa_json_begin_object_relax(&it[0], json, strlen(json)) <= 0) return "";
+
+  spa_json_init(&root, json, strlen(json));
+
+  if (spa_json_enter_object(&root, &it[0]) <= 0)
+    return "";
   char key[64], out[512];
   while (spa_json_get_string(&it[0], key, sizeof(key)) > 0) {
     const char* value;
