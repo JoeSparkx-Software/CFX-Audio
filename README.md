@@ -1,55 +1,163 @@
-# FxSound
+<p align="center">
+  <img src="assets/icons/cosmic-audio-fx.svg" width="128" alt="Cosmic Audio FX logo">
+</p>
 
-FxSound is a digital audio program built for Windows PC's. The background processing, built on a high-fidelity audio engine, acts as a sort of digital soundcard for your system. This means that your signals will have the clean passthrough when FxSound is active. There are active effects for shaping and boosting your sound's volume, timbre, and equalization included on top of this clean processing, allowing you to customize and enhance your sound.
+<h1 align="center">Cosmic Audio FX</h1>
 
-## General Information
-* Website: https://www.fxsound.com
-* Installer: https://download.fxsound.com/fxsoundlatest
-* Source code: https://github.com/fxsound2/fxsound-app
-* Issue tracker: https://github.com/fxsound2/fxsound-app/issues
-* Forum: https://forum.fxsound.com
-* [Donate to FxSound](https://www.paypal.com/donate/?hosted_button_id=JVNQGYXCQ2GPG)
+<p align="center">
+  Native, system-wide audio enhancement for Linux<br>
+  Developed by JoeSparkx Software
+</p>
 
-## Documentation
+---
 
-- [Command Line Options](docs/COMMAND_LINE_OPTIONS.md)
-  
-## Build Instructions
-### Prerequisites
-* Download and install the [latest version of FxSound](https://download.fxsound.com/fxsoundlatest)
-* Install [Visual Studio 2022](https://visualstudio.microsoft.com/vs)
-* Install [Windows SDK](https://developer.microsoft.com/en-us/windows/downloads/windows-sdk)
-* Install [JUCE 6.1.6](https://github.com/juce-framework/JUCE/releases/tag/6.1.6) for x64/x86
-* Install [Latest JUCE framework](https://api.juce.com/api/v1/download/juce/latest/windows) for ARM64
+## What is Cosmic Audio FX?
 
-FxSound application requires FxSound Audio Enhancer virtual audio driver. So, to run FxSound application built from source, we need to install FxSound which installs the audio driver.
+Cosmic Audio FX (CFX) is a free and open-source audio enhancement application for Linux, designed to improve and customise the sound of your music, games, films and everyday audio.
 
-### Build FxSound from Visual Studio
-* Open [fxsound/Project/FxSound.sln](https://github.com/fxsound2/fxsound-app/blob/main/fxsound/Project/FxSound.sln) in Visual Studio
-* Build the required configuration and platform and run
+Built with the COSMIC desktop environment as its initial priority, CFX aims to provide a consistent experience across other Linux desktop environments. It combines an established DSP foundation with a purpose-built Linux application architecture, its own visual identity and native system audio integration.
 
-### Build after exporting the project form Projucer
-FxSound application has three components. 
-1. FxSound GUI application which uses JUCE framework
-2. Audiopassthru module which is used by the application to interact with the audio devices
-3. DfxDsp module which is the DSP for processing audio
+### Acknowledgements
 
-Due to the some limitations with Projucer, after exporting the Visual Studio solution from Projucer, few changes have to be made in the solution to build FxSound.
-1. Since the audiopassthru and DfxDsp dependency projects cannot be added to the solution when FxSound.sln is exported, open fxsound/Project/FxSound.sln in Visual Studio and add the existing projects audiopassthru/audiopassthru.vcxproj, dsp/DfxDsp.vcxproj.
-2. From FxSound_App project, add reference to audiopassthru and DfxDsp.
-3. If you run FxSound from Visual Studio, to let the application to use the presets, set the Working Directory to ```$(SolutionDir)..\..\bin\$(PlatformTarget)``` in FxSound_App Project->Properties->Debugging setting.
+Cosmic Audio FX would not have been possible without the open-source FxSound DSP engine. Our thanks go to the FxSound developers, the contributors who helped establish its Linux compatibility, and the wider open-source community.
 
-## How to contribute
-We welcome anyone who wants to contribute to this project. For more details on how to contribute, follow [this contributing guideline](./CONTRIBUTING.md).
+- [FxSound website](https://www.fxsound.com)
+- [FxSound source code](https://github.com/fxsound2/fxsound-app)
+- [Full acknowledgements](docs/ACKNOWLEDGEMENTS.md)
 
-## Acknowledgements
-Our special thanks to Advanced Installer for supporting us with Advanced Installer Professional license to build our installer.
+## Features
 
-[![image](https://github.com/user-attachments/assets/c133fe06-619c-4c17-bce9-f1cf051c5265)](https://www.advancedinstaller.com)
+### Audio enhancement
 
-This project uses the [JUCE](https://juce.com) framework, which is licensed under [AGPL v3.0](https://github.com/juce-framework/JUCE/blob/master/LICENSE.md).
+- System-wide audio processing through PipeWire
+- Fidelity and clarity enhancement
+- Ambience
+- Surround enhancement
+- Dynamic boost
+- Bass enhancement
+- Native system volume and mute integration
 
-Thanks to [Theremino](https://www.theremino.com) for the valuable contributions they do through major feature enhancements in FxSound.
+### Equalizer
 
-## License
-[AGPL v3.0](https://github.com/fxsound2/fxsound-app/blob/main/LICENSE)
+- Adjustable 5, 10, 15, 20 and 31-band equalizer
+- Independent frequency and gain adjustment
+- Balance and master gain controls
+- Filter Q and volume levelling
+- Real-time spectrum visualisation
+
+### Presets
+
+- Factory sound profiles
+- Custom preset creation, overwriting, renaming and deletion
+- Persistent sound configuration
+- Presets independent of physical playback devices
+
+### Audio device management
+
+- Physical output device selection
+- Bluetooth audio device detection
+- Automatic fallback when an active output disconnects
+- Optional automatic system audio routing
+- Restoration of the previous output during normal shutdown
+
+### Desktop integration
+
+- Native Rust/libcosmic graphical interface
+- Independent Cosmic Audio FX visual theme
+- Background audio engine
+- Audio enhancement continues when the GUI is closed
+- Optional startup at login
+- Configurable visualizer refresh and reduced motion mode
+- Stable and preview update channels
+
+## How it works
+
+The audio engine runs independently of the graphical interface. Applications send audio to the Cosmic Audio FX virtual PipeWire output. The engine processes that audio and forwards it to the selected physical playback device.
+
+```mermaid
+flowchart LR
+    A[Linux applications] --> B[CFX virtual audio device]
+    B --> C[DSP processing]
+    C --> D[Physical audio output]
+    E[Rust GUI] <-->|Local IPC| C
+    F[Future desktop applets] <-.-> C
+```
+
+Closing the graphical interface does not stop audio processing. The interface can be reopened whenever sound settings need to be adjusted.
+
+## Development status
+
+**Cosmic Audio FX is currently in pre-alpha development.**
+
+The core audio engine and graphical interface are operational and undergoing testing. Packaging, installation, broader desktop compatibility and extended stability testing are planned before a wider release.
+
+### Planned development
+
+- Debian package distribution
+- Cross-desktop compatibility testing
+- Community alpha and beta testing
+- Optional native COSMIC panel applet
+- Optional applets for additional desktop environments
+- Additional distribution formats
+- Flatpak distribution once the application is sufficiently mature
+
+## Installation
+
+Installable packages will be published through [GitHub Releases](https://github.com/JoeSparkx-Software/Cosmic-Audio-FX/releases) when they are ready.
+
+Developers can consult the [development documentation](docs/DEVELOPMENT.md) for source build instructions and the [command-line reference](docs/COMMAND_LINE_OPTIONS.md) for engine controls.
+
+## Contributing
+
+Community contributions, feedback, bug reports and testing are welcome.
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) for the project's development workflow and contribution requirements.
+
+## Support development
+
+Cosmic Audio FX is completely free and open-source software. Donations are entirely optional and help support continued development, testing and maintenance. No sound enhancement features are locked behind payment.
+
+<a href="https://ko-fi.com/joesparkx">
+  <img src="assets/branding/kofi/support_me_on_kofi_blue.png" width="230" alt="Support me on Ko-fi">
+</a>
+
+## Project origins and original development
+
+Cosmic Audio FX originates from the open-source FxSound project, but is not a direct recreation of its Windows application.
+
+### Inherited and adapted technology
+
+- FxSound's DfxDsp digital signal processing engine
+- The original DSP effect algorithms
+- Factory audio preset resources
+- Relevant supporting audio and DSP utility code
+- Community Linux compatibility and PipeWire groundwork
+
+### Cosmic Audio FX development
+
+- Native Linux application architecture
+- Rust/libcosmic graphical interface
+- Original CFX branding, visual design and layout
+- Independent application theme
+- Native engine control layer
+- Local Unix socket IPC protocol and Rust client
+- Interactive equalizer controls and geometry
+- Spectrum analysis and visualisation implementation
+- Expanded Linux audio device management
+- Native volume integration and device fallback improvements
+- Persistent application configuration
+- Custom preset management
+- Background engine lifecycle and service management
+- Linux startup and routing controls
+- Appearance and accessibility settings
+- GitHub release update management
+- Automated native and Rust testing
+- Planned desktop applet integrations
+
+Cosmic Audio FX builds upon its upstream foundations while providing a separately developed Linux application and user experience. It is an independent open-source project and is not the official Windows FxSound application.
+
+## Licence
+
+Cosmic Audio FX is distributed under the GNU Affero General Public License, AGPL-3.0-or-later.
+
+See [LICENSE](LICENSE) for the full licence. Original upstream copyright notices and third-party licensing requirements are retained.

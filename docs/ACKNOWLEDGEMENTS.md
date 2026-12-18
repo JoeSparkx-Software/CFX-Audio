@@ -43,3 +43,24 @@ Ko-fi branding remains the property of its respective owner.
 
 Donations are entirely optional. Cosmic Audio FX does not require
 payment to access its audio enhancement functionality.
+
+## Community Linux integration
+
+Cosmic Audio FX also acknowledges the community work
+undertaken to bring FxSound to Linux.
+
+Relevant upstream development includes:
+
+- https://github.com/fxsound2/fxsound-app/pull/678
+- https://github.com/fxsound2/fxsound-app/pull/663
+
+This work provided a foundation for Linux compatibility
+and PipeWire integration.
+
+Cosmic Audio FX has subsequently developed its own application
+architecture, Rust/libcosmic interface, background engine
+management, control protocol, settings, branding and
+desktop integration.
+
+We are grateful to the original developers and community
+contributors whose work made this project possible.

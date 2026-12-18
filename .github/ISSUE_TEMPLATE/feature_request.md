@@ -1,20 +1,31 @@
 ---
 name: Feature request
-about: Suggest an idea for this project
+about: Suggest an improvement to Cosmic Audio FX
 title: ''
-labels: ''
+labels: enhancement
 assignees: ''
-
 ---
 
-**Is your feature request related to a problem? Please describe.**
-A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+## Proposed feature
 
-**Describe the solution you'd like**
-A clear and concise description of what you want to happen.
+Describe the feature or improvement.
 
-**Describe alternatives you've considered**
-A clear and concise description of any alternative solutions or features you've considered.
+## Motivation
 
-**Additional context**
-Add any other context or screenshots about the feature request here.
+What problem would this solve?
+
+## Desktop environment
+
+If applicable, which desktop environment would benefit?
+
+## Proposed implementation
+
+Describe any implementation ideas or alternatives.
+
+## Contribution
+
+Would you be interested in helping implement this feature?
+
+## Additional information
+
+Include any relevant examples or screenshots.

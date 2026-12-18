@@ -1,33 +1,49 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Report a problem with Cosmic Audio FX
 title: ''
-labels: ''
+labels: bug
 assignees: ''
-
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+## Describe the bug
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. Select '...'
-5. See error
+What happened?
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
+## Steps to reproduce
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+1.
+2.
+3.
 
-**System information**
- - Windows version
- - Audio device
- - FxSound version
+## Expected behaviour
 
-**Additional context**
-Add any other context about the problem here.
+What should have happened?
+
+## System information
+
+- Cosmic Audio FX version:
+- Linux distribution and version:
+- Desktop environment:
+- Wayland or X11:
+- PipeWire version:
+- Audio output device:
+- Connection type (analogue, USB, Bluetooth, HDMI):
+
+## Diagnostic information
+
+If relevant, include the output of:
+
+    systemctl --user status cosmic-audio-fx
+    journalctl --user -u cosmic-audio-fx -n 50 --no-pager
+    pactl list short sinks
+
+Remove any personal information before posting logs.
+
+## Screenshots
+
+If applicable, attach screenshots.
+
+## Additional information
+
+Include anything else that may help reproduce the issue.
