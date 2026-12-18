@@ -130,6 +130,22 @@ impl AudioClient {
         )
     }
 
+    pub fn create_preset(&self, name: &str) -> Result<(), AudioError> {
+        self.command("preset.create", json!({"name": name}))
+    }
+
+    pub fn update_preset(&self, name: &str) -> Result<(), AudioError> {
+        self.command("preset.update", json!({"name": name}))
+    }
+
+    pub fn rename_preset(&self, name: &str, new_name: &str) -> Result<(), AudioError> {
+        self.command("preset.rename", json!({"name": name, "new_name": new_name}))
+    }
+
+    pub fn delete_preset(&self, name: &str) -> Result<(), AudioError> {
+        self.command("preset.delete", json!({"name": name}))
+    }
+
     pub fn set_preset(&self, name: &str) -> Result<(), AudioError> {
         if name.is_empty() {
             return Err(AudioError::InvalidSetting("Empty preset name".into()));

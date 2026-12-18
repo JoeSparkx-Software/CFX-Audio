@@ -17,6 +17,14 @@ pub enum EngineAction {
 }
 
 #[derive(Debug, Clone)]
+pub enum PresetAction {
+    Create(String),
+    Update(String),
+    Rename(String, String),
+    Delete(String),
+}
+
+#[derive(Debug, Clone)]
 pub enum Message {
     TogglePower,
     SetAutoRoute(bool),
@@ -33,6 +41,12 @@ pub enum Message {
     SpectrumTick,
     SpectrumLoaded(Result<Spectrum, String>),
     SelectPreset(String),
+    OpenPresetManager,
+    PresetNameChanged(String),
+    RequestPresetAction(PresetAction),
+    ConfirmPresetAction,
+    CancelPresetAction,
+    PresetActionFinished(Result<Snapshot, String>),
     SelectDevice(String),
     EffectChanged(Effect, f32),
     EqualizerGainChanged(usize, usize, f32),
@@ -47,6 +61,7 @@ pub enum Message {
 pub enum SettingsPage {
     General,
     Audio,
+    Presets,
     Equalizer,
     Appearance,
     Updates,
@@ -55,9 +70,10 @@ pub enum SettingsPage {
 }
 
 impl SettingsPage {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::General,
         Self::Audio,
+        Self::Presets,
         Self::Equalizer,
         Self::Appearance,
         Self::Updates,
@@ -69,6 +85,7 @@ impl SettingsPage {
         match self {
             Self::General => "General",
             Self::Audio => "Audio",
+            Self::Presets => "Presets",
             Self::Equalizer => "Equalizer",
             Self::Appearance => "Appearance",
             Self::Updates => "Updates",

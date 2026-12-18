@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use crate::message::{EngineAction, Message, SettingsPage, Snapshot};
+use crate::message::{EngineAction, Message, PresetAction, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
 use crate::views;
 
@@ -26,6 +26,7 @@ enum Operation {
     Power(bool),
     AutoRoute(bool),
     Preset(String),
+    ManagePreset(PresetAction),
     Device(String),
     Effects(Vec<(Effect, f32)>),
     EqualizerBands {
@@ -58,6 +59,12 @@ pub struct App {
     pub login_busy: bool,
     pub login_error: Option<String>,
     pub settings_page: SettingsPage,
+
+    pub preset_name: String,
+    pub preset_confirmation: Option<PresetAction>,
+    pub preset_working: bool,
+    pub preset_feedback: Option<String>,
+    pending_preset_action: Option<PresetAction>,
 
     pending_power: Option<bool>,
     pending_auto_route: Option<bool>,
@@ -112,6 +119,11 @@ impl cosmic::Application for App {
             login_busy: false,
             login_error: None,
             settings_page: SettingsPage::General,
+            preset_name: String::new(),
+            preset_confirmation: None,
+            preset_working: false,
+            preset_feedback: None,
+            pending_preset_action: None,
             pending_power: None,
             pending_auto_route: None,
             pending_device: None,
@@ -140,6 +152,7 @@ impl cosmic::Application for App {
         let controls = if !self.busy
             && (self.engine_action.is_some()
                 || self.pending_power.is_some()
+                || self.pending_preset_action.is_some()
                 || self.pending_auto_route.is_some()
                 || self.pending_device.is_some()
                 || self.pending_effects.iter().any(Option::is_some)
@@ -218,6 +231,13 @@ impl cosmic::Application for App {
 
                         self.status = None;
                         self.spectrum.clear();
+
+                        if self.pending_preset_action.take().is_some() {
+                            self.preset_working = false;
+                            self.preset_feedback = Some("Audio engine disconnected".into());
+                        }
+
+                        self.preset_confirmation = None;
                         self.presets.clear();
                         self.devices = DeviceList::default();
                         self.pending_device = None;
@@ -311,6 +331,66 @@ impl cosmic::Application for App {
                 Task::none()
             }
 
+            Message::OpenPresetManager => {
+                self.settings_open = true;
+                self.settings_page = SettingsPage::Presets;
+                self.preset_confirmation = None;
+                self.preset_feedback = None;
+                self.spectrum.clear();
+
+                Task::none()
+            }
+
+            Message::PresetNameChanged(name) => {
+                self.preset_name = name;
+                self.preset_feedback = None;
+                Task::none()
+            }
+
+            Message::RequestPresetAction(action) => {
+                if self.preset_working || self.status.is_none() {
+                    return Task::none();
+                }
+
+                if matches!(&action, PresetAction::Update(_) | PresetAction::Delete(_)) {
+                    self.preset_confirmation = Some(action);
+                    Task::none()
+                } else {
+                    self.queue_preset_action(action)
+                }
+            }
+
+            Message::ConfirmPresetAction => {
+                if let Some(action) = self.preset_confirmation.take() {
+                    return self.queue_preset_action(action);
+                }
+
+                Task::none()
+            }
+
+            Message::CancelPresetAction => {
+                self.preset_confirmation = None;
+                Task::none()
+            }
+
+            Message::PresetActionFinished(result) => {
+                self.preset_working = false;
+
+                match result {
+                    Ok(snapshot) => {
+                        self.preset_name.clear();
+                        self.preset_feedback = Some("Preset library updated".into());
+                        self.update(Message::Loaded(Ok(snapshot)))
+                    }
+
+                    Err(error) => {
+                        self.busy = false;
+                        self.preset_feedback = Some(error);
+                        self.execute(Operation::Refresh)
+                    }
+                }
+            }
+
             Message::OpenSettings => {
                 self.settings_open = true;
                 self.spectrum.clear();
@@ -340,15 +420,21 @@ impl cosmic::Application for App {
             }
 
             Message::CloseSettings => {
-                if self.engine_action.is_some() {
+                if self.engine_action.is_some() || self.preset_working {
                     return Task::none();
                 }
 
                 self.settings_open = false;
+                self.preset_confirmation = None;
                 Task::none()
             }
 
             Message::SettingsPageSelected(page) => {
+                if self.preset_working {
+                    return Task::none();
+                }
+
+                self.preset_confirmation = None;
                 self.settings_page = page;
 
                 if page == SettingsPage::General {
@@ -515,6 +601,18 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn queue_preset_action(&mut self, action: PresetAction) -> Task<Message> {
+        if self.preset_working || self.status.is_none() || self.engine_action.is_some() {
+            return Task::none();
+        }
+
+        self.preset_feedback = None;
+        self.preset_working = true;
+        self.pending_preset_action = Some(action);
+
+        self.tick()
+    }
+
     fn load_login_preference(&mut self, desired: Option<bool>) -> Task<Message> {
         if self.login_busy {
             return Task::none();
@@ -646,6 +744,10 @@ impl App {
             return self.execute(Operation::AutoRoute(enabled));
         }
 
+        if let Some(action) = self.pending_preset_action.take() {
+            return self.execute(Operation::ManagePreset(action));
+        }
+
         if let Some(action) = self.engine_action {
             return self.execute_engine_action(action);
         }
@@ -679,6 +781,8 @@ impl App {
     }
 
     fn execute(&mut self, operation: Operation) -> Task<Message> {
+        let managing_preset = matches!(&operation, Operation::ManagePreset(_));
+
         self.starting_engine = matches!(&operation, Operation::Connect);
 
         if self.starting_engine {
@@ -694,7 +798,13 @@ impl App {
                     .map_err(|error| error.to_string())
                     .and_then(|result| result.map_err(|error| error.to_string()))
             },
-            |result| cosmic::Action::App(Message::Loaded(result)),
+            move |result| {
+                cosmic::Action::App(if managing_preset {
+                    Message::PresetActionFinished(result)
+                } else {
+                    Message::Loaded(result)
+                })
+            },
         )
     }
 
@@ -725,6 +835,13 @@ impl App {
             Operation::Power(enabled) => {
                 client.set_power(enabled)?;
             }
+
+            Operation::ManagePreset(action) => match action {
+                PresetAction::Create(name) => client.create_preset(&name)?,
+                PresetAction::Update(name) => client.update_preset(&name)?,
+                PresetAction::Rename(name, new_name) => client.rename_preset(&name, &new_name)?,
+                PresetAction::Delete(name) => client.delete_preset(&name)?,
+            },
 
             Operation::Preset(name) => {
                 client.set_preset(&name)?;

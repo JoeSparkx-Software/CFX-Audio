@@ -15,23 +15,37 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .map(|preset| preset.name.clone())
         .collect();
 
-    let mut labels = vec!["Custom".to_string()];
-    labels.extend(names.iter().cloned());
-
-    let selected = app
+    let current = app
         .status
         .as_ref()
-        .and_then(|status| status.preset.as_ref())
-        .and_then(|name| labels.iter().position(|item| item == name))
+        .and_then(|status| status.preset.as_deref());
+
+    let modified = app.status.as_ref().is_some_and(|status| status.modified);
+
+    let mut labels = vec!["Unsaved".to_string()];
+
+    labels.extend(names.iter().map(|name| {
+        if modified && current == Some(name.as_str()) {
+            format!("{name} *")
+        } else {
+            name.clone()
+        }
+    }));
+
+    let selected = current
+        .and_then(|name| names.iter().position(|item| item == name))
+        .map(|index| index + 1)
         .unwrap_or(0);
 
     let preset_control: Element<'_, Message> = if names.is_empty() {
         widget::text::body("Unavailable").size(12).into()
     } else {
-        let options = labels.clone();
-
         widget::dropdown(labels, Some(selected), move |index| {
-            Message::SelectPreset(options[index].clone())
+            index
+                .checked_sub(1)
+                .and_then(|index| names.get(index))
+                .map(|name| Message::SelectPreset(name.clone()))
+                .unwrap_or(Message::Tick)
         })
         .width(Length::Fill)
         .into()
@@ -110,17 +124,24 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .tooltip(power_label)
         .on_press_maybe(app.status.as_ref().map(|_| Message::TogglePower));
 
+    let save = widget::button::icon(widget::icon::from_name("document-save-symbolic"))
+        .icon_size(22)
+        .name("Manage presets")
+        .tooltip("Save and manage presets")
+        .on_press(Message::OpenPresetManager);
+
     let settings = widget::button::icon(widget::icon::from_name("open-menu-symbolic"))
         .icon_size(22)
         .name("Settings")
         .tooltip("Settings")
         .on_press(Message::OpenSettings);
 
-    widget::row::with_capacity(4)
+    widget::row::with_capacity(5)
         .spacing(10)
         .align_y(Alignment::End)
         .width(Length::Fill)
         .push(preset_column)
+        .push(save)
         .push(output_column)
         .push(widget::container(power).class(theme::power_style(enabled)))
         .push(settings)

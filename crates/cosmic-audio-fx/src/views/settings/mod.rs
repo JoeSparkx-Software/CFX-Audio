@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+mod presets;
+
 use crate::app::App;
 use crate::message::{EngineAction, Message, SettingsPage};
 
@@ -8,7 +10,7 @@ use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let mut navigation = widget::column::with_capacity(7)
+    let mut navigation = widget::column::with_capacity(8)
         .spacing(8)
         .padding(12)
         .width(Length::Fixed(165.0));
@@ -204,6 +206,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             content
         }
+
+        SettingsPage::Presets => content.push(presets::view(app)),
 
         SettingsPage::Equalizer => {
             if let Some(status) = &app.status {
