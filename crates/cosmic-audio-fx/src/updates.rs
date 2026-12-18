@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use semver::Version;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use std::{
     cmp::Ordering,
@@ -20,7 +20,8 @@ const MAX_RESPONSE: u64 = 4 * 1024 * 1024;
 const PAGE_SIZE: usize = 30;
 const MAX_PAGES: usize = 10;
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum UpdateChannel {
     #[default]
     Stable,

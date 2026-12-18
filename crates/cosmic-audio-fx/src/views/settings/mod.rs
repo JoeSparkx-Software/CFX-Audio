@@ -326,9 +326,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 (UpdateChannel::Stable, "Stable"),
                 (UpdateChannel::Preview, "Preview"),
             ] {
-                let action = (!app.update_busy).then_some(Message::SetUpdateChannel(channel));
+                let action = (!app.update_busy
+                    && !app.update_preferences_busy
+                    && !app.update_preferences_locked)
+                    .then_some(Message::SetUpdateChannel(channel));
 
-                let button: Element<'_, Message> = if app.update_channel == channel {
+                let button: Element<'_, Message> = if app.update_preferences.channel == channel {
                     widget::button::suggested(label)
                         .on_press_maybe(action)
                         .into()
@@ -343,17 +346,44 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             content = content
                 .push(channels)
-                .push(widget::text::body(match app.update_channel {
+                .push(widget::text::body(match app.update_preferences.channel {
                     UpdateChannel::Stable => "Production releases only.",
                     UpdateChannel::Preview => "Includes alpha, beta and release candidates.",
                 }))
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::text::body("Check at startup").width(Length::Fill))
+                        .push(
+                            widget::button::standard(if app.update_preferences.automatic {
+                                "Enabled"
+                            } else {
+                                "Disabled"
+                            })
+                            .on_press_maybe(
+                                (!app.update_busy
+                                    && !app.update_preferences_busy
+                                    && !app.update_preferences_locked)
+                                    .then_some(Message::SetAutomaticUpdates(
+                                        !app.update_preferences.automatic,
+                                    )),
+                            ),
+                        ),
+                )
+                .push(widget::text::body(
+                    "Automatic checks occur at most once every 24 hours.",
+                ))
                 .push(
                     widget::button::suggested(if app.update_busy {
                         "Checking..."
                     } else {
                         "Check for updates"
                     })
-                    .on_press_maybe((!app.update_busy).then_some(Message::CheckUpdates)),
+                    .on_press_maybe(
+                        (!app.update_busy && !app.update_preferences_busy)
+                            .then_some(Message::CheckUpdates),
+                    ),
                 );
 
             if let Some(report) = &app.update_report {
@@ -377,6 +407,16 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         "No compatible published releases found for this channel.",
                     ));
                 }
+            }
+
+            if let Some(error) = &app.update_preferences_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            if app.update_preferences_locked {
+                content = content.push(widget::text::body(
+                    "Saved update preferences could not be loaded.                      Automatic checking is disabled.",
+                ));
             }
 
             if let Some(error) = &app.update_error {

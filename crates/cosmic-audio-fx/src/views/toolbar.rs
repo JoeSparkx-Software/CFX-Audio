@@ -136,14 +136,30 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .tooltip("Settings")
         .on_press(Message::OpenSettings);
 
-    widget::row::with_capacity(5)
+    let mut toolbar = widget::row::with_capacity(6)
         .spacing(10)
         .align_y(Alignment::End)
         .width(Length::Fill)
         .push(preset_column)
         .push(save)
         .push(output_column)
-        .push(widget::container(power).class(theme::power_style(enabled)))
-        .push(settings)
-        .into()
+        .push(widget::container(power).class(theme::power_style(enabled)));
+
+    if app
+        .update_report
+        .as_ref()
+        .is_some_and(|report| report.available)
+    {
+        let update = widget::button::icon(widget::icon::from_name(
+            "software-update-available-symbolic",
+        ))
+        .icon_size(20)
+        .name("Software update available")
+        .tooltip("A newer Cosmic Audio FX release is available")
+        .on_press(Message::OpenUpdates);
+
+        toolbar = toolbar.push(widget::container(update).class(theme::power_style(true)));
+    }
+
+    toolbar.push(settings).into()
 }

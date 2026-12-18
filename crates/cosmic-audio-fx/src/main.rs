@@ -5,6 +5,7 @@ mod appearance;
 mod message;
 mod spectrum;
 mod theme;
+mod update_preferences;
 mod updates;
 mod views;
 

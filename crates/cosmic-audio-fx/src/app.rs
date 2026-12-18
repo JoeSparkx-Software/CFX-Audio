@@ -3,7 +3,8 @@
 use crate::appearance::Appearance;
 use crate::message::{EngineAction, Message, PresetAction, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
-use crate::updates::{self, UpdateChannel, UpdateReport};
+use crate::update_preferences::UpdatePreferences;
+use crate::updates::{self, UpdateReport};
 use crate::views;
 
 use cosmic::app::Task;
@@ -53,7 +54,10 @@ pub struct App {
     pub appearance_locked: bool,
     pub appearance_error: Option<String>,
 
-    pub update_channel: UpdateChannel,
+    pub update_preferences: UpdatePreferences,
+    pub update_preferences_busy: bool,
+    pub update_preferences_locked: bool,
+    pub update_preferences_error: Option<String>,
     pub update_report: Option<UpdateReport>,
     pub update_busy: bool,
     pub update_error: Option<String>,
@@ -120,6 +124,16 @@ impl cosmic::Application for App {
 
         let appearance_locked = appearance_error.is_some();
 
+        let (update_preferences, update_preferences_error) =
+            match UpdatePreferences::path().and_then(|path| UpdatePreferences::load(&path)) {
+                Ok(preferences) => (preferences, None),
+                Err(error) => (UpdatePreferences::default(), Some(error.to_string())),
+            };
+
+        let update_preferences_locked = update_preferences_error.is_some();
+
+        let update_report = update_preferences.cached_report();
+
         let mut app = Self {
             core,
             status: None,
@@ -130,8 +144,11 @@ impl cosmic::Application for App {
             appearance,
             appearance_busy: false,
             appearance_locked,
-            update_channel: UpdateChannel::default(),
-            update_report: None,
+            update_preferences,
+            update_preferences_busy: false,
+            update_preferences_locked,
+            update_preferences_error,
+            update_report,
             update_busy: false,
             update_error: None,
             appearance_error,
@@ -172,7 +189,14 @@ impl cosmic::Application for App {
 
         let load_task = app.execute(Operation::Connect);
 
-        (app, Task::batch([title_task, load_task]))
+        let update_task =
+            if !app.update_preferences_locked && app.update_preferences.automatic_due() {
+                app.check_updates()
+            } else {
+                Task::none()
+            };
+
+        (app, Task::batch([title_task, load_task, update_task]))
     }
 
     fn subscription(&self) -> iced::Subscription<Message> {
@@ -367,11 +391,46 @@ impl cosmic::Application for App {
             }
 
             Message::SetUpdateChannel(channel) => {
-                if !self.update_busy {
-                    self.update_channel = channel;
-                    self.update_report = None;
-                    self.update_error = None;
+                let mut preferences = self.update_preferences.clone();
+
+                preferences.set_channel(channel);
+
+                self.save_update_preferences(preferences)
+            }
+
+            Message::SetAutomaticUpdates(enabled) => {
+                let mut preferences = self.update_preferences.clone();
+
+                preferences.automatic = enabled;
+
+                self.save_update_preferences(preferences)
+            }
+
+            Message::UpdatePreferencesSaved(result) => {
+                self.update_preferences_busy = false;
+
+                match result {
+                    Ok(preferences) => {
+                        self.update_report = preferences.cached_report();
+
+                        self.update_preferences = preferences;
+                        self.update_preferences_error = None;
+                        self.update_error = None;
+                    }
+
+                    Err(error) => {
+                        self.update_preferences_error = Some(error);
+                    }
                 }
+
+                Task::none()
+            }
+
+            Message::OpenUpdates => {
+                self.settings_open = true;
+                self.settings_page = SettingsPage::Updates;
+                self.preset_confirmation = None;
+                self.spectrum.clear();
 
                 Task::none()
             }
@@ -382,14 +441,27 @@ impl cosmic::Application for App {
                 self.update_busy = false;
 
                 match result {
-                    Ok(report) => {
-                        self.update_report = Some(report);
-                        self.update_error = None;
+                    Ok(outcome) => {
+                        self.update_preferences = outcome.preferences;
+
+                        if !self.update_preferences_locked {
+                            self.update_preferences_error = outcome.persistence_error;
+                        }
+
+                        match outcome.report {
+                            Ok(report) => {
+                                self.update_report = Some(report);
+                                self.update_error = None;
+                            }
+
+                            Err(error) => {
+                                self.update_error = Some(error);
+                            }
+                        }
                     }
 
                     Err(error) => {
                         self.update_error = Some(error);
-                        self.update_report = None;
                     }
                 }
 
@@ -716,23 +788,43 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn save_update_preferences(&mut self, preferences: UpdatePreferences) -> Task<Message> {
+        if self.update_busy || self.update_preferences_busy || self.update_preferences_locked {
+            return Task::none();
+        }
+
+        self.update_preferences_busy = true;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    preferences.save(&UpdatePreferences::path()?)?;
+
+                    Ok::<UpdatePreferences, std::io::Error>(preferences)
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()))
+            },
+            |result| cosmic::Action::App(Message::UpdatePreferencesSaved(result)),
+        )
+    }
+
     fn check_updates(&mut self) -> Task<Message> {
-        if self.update_busy {
+        if self.update_busy || self.update_preferences_busy {
             return Task::none();
         }
 
         self.update_busy = true;
         self.update_error = None;
-        self.update_report = None;
-
-        let channel = self.update_channel;
+        let preferences = self.update_preferences.clone();
+        let persist = !self.update_preferences_locked;
 
         cosmic::iced::Task::perform(
             async move {
-                tokio::task::spawn_blocking(move || updates::check(channel))
+                tokio::task::spawn_blocking(move || preferences.check_and_record(persist))
                     .await
                     .map_err(|error| error.to_string())
-                    .and_then(|result| result)
             },
             |result| cosmic::Action::App(Message::UpdatesChecked(result)),
         )

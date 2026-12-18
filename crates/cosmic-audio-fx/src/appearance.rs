@@ -68,20 +68,24 @@ impl Default for Appearance {
     }
 }
 
+pub fn config_directory() -> io::Result<PathBuf> {
+    let base = env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| {
+            env::var_os("HOME")
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .map(|path| path.join(".config"))
+        })
+        .ok_or_else(|| io::Error::other("Unable to determine configuration directory"))?;
+
+    Ok(base.join("cosmic-audio-fx"))
+}
+
 impl Appearance {
     pub fn path() -> io::Result<PathBuf> {
-        let base = env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-            .or_else(|| {
-                env::var_os("HOME")
-                    .map(PathBuf::from)
-                    .filter(|path| path.is_absolute())
-                    .map(|path| path.join(".config"))
-            })
-            .ok_or_else(|| io::Error::other("Unable to determine configuration directory"))?;
-
-        Ok(base.join("cosmic-audio-fx").join("appearance.json"))
+        Ok(config_directory()?.join("appearance.json"))
     }
 
     pub fn load(path: &Path) -> io::Result<Self> {
