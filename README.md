@@ -107,6 +107,32 @@ Installable packages will be published through [GitHub Releases](https://github.
 
 Developers can consult the [development documentation](docs/DEVELOPMENT.md) for source build instructions and the [command-line reference](docs/COMMAND_LINE_OPTIONS.md) for engine controls.
 
+### First-time audio setup
+
+After installing and launching Cosmic Audio FX:
+
+1. Open your desktop environment's system sound settings.
+2. Select **Cosmic Audio FX** as the system audio output.
+3. Select your desired physical playback device within Cosmic Audio FX.
+
+Automatic routing is disabled by default to respect your existing
+system audio configuration.
+
+To enable automatic routing:
+
+1. Open Cosmic Audio FX settings.
+2. Select **Audio**.
+3. Enable **Automatic routing**.
+4. Restart the audio engine.
+
+Cosmic Audio FX will then automatically become the system output
+whenever its audio engine starts.
+
+Optionally enable **Start at login** under General settings.
+
+Closing the graphical interface does not stop audio enhancement.
+Stopping the audio engine restores the previous system output.
+
 ## Contributing
 
 Community contributions, feedback, bug reports and testing are welcome.
