@@ -18,7 +18,7 @@ The project separates maintainer development from external contributions to keep
 
 | Branch | Purpose |
 | --- | --- |
-| `main` | Approved production-ready releases |
+| `main` | Approved releases, including public pre-releases |
 | `develop` | Maintainer development and personal testing |
 | `contributions` | Community pull requests and integration testing |
 | `release/*` | Release preparation and combined quality assurance |
@@ -109,6 +109,9 @@ Please include:
 - Cosmic Audio FX version
 - Linux distribution and version
 - Desktop environment
+- Wayland or X11 session
+- Physical hardware or virtual machine
+- Graphics hardware, where relevant
 - Audio device and connection type
 - Steps to reproduce the problem
 - Expected and actual behaviour

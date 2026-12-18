@@ -87,15 +87,32 @@ Closing the graphical interface does not stop audio processing. The interface ca
 
 ## Development status
 
-**Cosmic Audio FX is currently in pre-alpha development.**
+**Current release: 0.1.0-alpha.1 — Public Alpha**
 
-The core audio engine and graphical interface are operational and undergoing testing. Packaging, installation, broader desktop compatibility and extended stability testing are planned before a wider release.
+Cosmic Audio FX is undergoing community testing. The core audio engine,
+graphical interface, presets, equalizer and system audio integration
+are operational.
+
+Alpha releases may contain bugs and compatibility issues. Feedback
+from the Linux community is particularly welcome.
+
+### Desktop compatibility
+
+| Environment | Testing status |
+| --- | --- |
+| Pop!_OS / COSMIC | Primary development and testing environment |
+| Ubuntu / GNOME | Successfully tested |
+| Kubuntu / KDE Plasma | Successfully tested following icon compatibility fixes |
+| Fedora / KDE Plasma | Successfully tested |
+| Linux Mint / Cinnamon | Known mouse interaction issue in an X11 virtual machine |
+
+Testing across additional hardware and distributions is ongoing.
+The Cinnamon issue has not yet been confirmed on physical hardware.
 
 ### Planned development
 
-- Debian package distribution
-- Cross-desktop compatibility testing
 - Community alpha and beta testing
+- Extended audio stability and hardware compatibility testing
 - Optional native COSMIC panel applet
 - Optional applets for additional desktop environments
 - Additional distribution formats
@@ -103,9 +120,63 @@ The core audio engine and graphical interface are operational and undergoing tes
 
 ## Installation
 
-Installable packages will be published through [GitHub Releases](https://github.com/JoeSparkx-Software/Cosmic-Audio-FX/releases) when they are ready.
+Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/Cosmic-Audio-FX/releases).
 
-Developers can consult the [development documentation](docs/DEVELOPMENT.md) for source build instructions and the [command-line reference](docs/COMMAND_LINE_OPTIONS.md) for engine controls.
+The initial alpha provides native 64-bit x86 packages.
+
+### Ubuntu, Pop!_OS and compatible Debian-based distributions
+
+```bash
+sudo apt install ./cosmic-audio-fx_0.1.0~alpha1_amd64.deb
+```
+
+### Fedora
+
+Import the release signing key after verifying its fingerprint as
+described below.
+
+```bash
+sudo rpmkeys --import RPM-GPG-KEY-CosmicAudioFX.asc
+rpmkeys --checksig cosmic-audio-fx-0.1.0-0.1.alpha1.fc44.x86_64.rpm
+sudo dnf install ./cosmic-audio-fx-0.1.0-0.1.alpha1.fc44.x86_64.rpm
+```
+
+### Release authenticity and integrity
+
+Official release downloads include signed SHA256 checksums and
+a digitally signed RPM package.
+
+Release signing key fingerprint:
+
+```text
+6968 31E2 9CEB 5954 E4B8 F614 9B48 062B 6BD9 1772
+```
+
+Download the release assets into the same directory.
+
+Display the public key fingerprint:
+
+```bash
+gpg --show-keys --fingerprint RPM-GPG-KEY-CosmicAudioFX.asc
+```
+
+Confirm that the fingerprint matches the project's published signing
+key fingerprint before importing the key.
+
+```bash
+gpg --import RPM-GPG-KEY-CosmicAudioFX.asc
+gpg --verify SHA256SUMS.asc SHA256SUMS
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Check that the signature is valid, belongs to the expected signing key
+and that your downloaded package is listed as OK before installation.
+
+### Building from source
+
+Developers can consult the [development documentation](docs/DEVELOPMENT.md)
+for source build instructions and the
+[command-line reference](docs/COMMAND_LINE_OPTIONS.md) for engine controls.
 
 ### First-time audio setup
 
