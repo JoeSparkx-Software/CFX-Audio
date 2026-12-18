@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use crate::message::{Message, SettingsPage, Snapshot};
+use crate::message::{EngineAction, Message, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
 use crate::views;
 
@@ -47,6 +47,8 @@ pub struct App {
 
     pub busy: bool,
     pub starting_engine: bool,
+    pub engine_action: Option<EngineAction>,
+    pub engine_action_error: Option<String>,
     pending_start_engine: bool,
     pub error: Option<String>,
 
@@ -99,6 +101,8 @@ impl cosmic::Application for App {
             spectrum: SpectrumState::default(),
             busy: false,
             starting_engine: false,
+            engine_action: None,
+            engine_action_error: None,
             pending_start_engine: false,
             error: None,
             settings_open: false,
@@ -131,7 +135,8 @@ impl cosmic::Application for App {
 
     fn subscription(&self) -> iced::Subscription<Message> {
         let controls = if !self.busy
-            && (self.pending_power.is_some()
+            && (self.engine_action.is_some()
+                || self.pending_power.is_some()
                 || self.pending_device.is_some()
                 || self.pending_effects.iter().any(Option::is_some)
                 || !self.pending_eq_gains.is_empty()
@@ -224,6 +229,45 @@ impl cosmic::Application for App {
                 Task::none()
             }
 
+            Message::EngineActionRequested(action) => {
+                if self.engine_action.is_some() || self.starting_engine {
+                    return Task::none();
+                }
+
+                self.engine_action = Some(action);
+                self.engine_action_error = None;
+
+                self.tick()
+            }
+
+            Message::EngineActionFinished(action, result) => {
+                self.busy = false;
+                self.engine_action = None;
+
+                match result {
+                    Ok(()) if action == EngineAction::Quit => {
+                        self.status = None;
+                        self.spectrum.clear();
+
+                        if let Some(id) = self.core.main_window_id() {
+                            return cosmic::iced::window::close(id);
+                        }
+
+                        Task::none()
+                    }
+
+                    Ok(()) => {
+                        self.engine_action_error = None;
+                        self.execute(Operation::Refresh)
+                    }
+
+                    Err(error) => {
+                        self.engine_action_error = Some(error);
+                        self.execute(Operation::Refresh)
+                    }
+                }
+            }
+
             Message::StartEngine => {
                 if self.status.is_some() || self.starting_engine {
                     return Task::none();
@@ -291,6 +335,10 @@ impl cosmic::Application for App {
             }
 
             Message::CloseSettings => {
+                if self.engine_action.is_some() {
+                    return Task::none();
+                }
+
                 self.settings_open = false;
                 Task::none()
             }
@@ -578,11 +626,36 @@ impl App {
             return self.execute(Operation::Device(id));
         }
 
+        if let Some(action) = self.engine_action {
+            return self.execute_engine_action(action);
+        }
+
         if self.last_refresh.elapsed() >= REFRESH_INTERVAL {
             return self.execute(Operation::Refresh);
         }
 
         Task::none()
+    }
+
+    fn execute_engine_action(&mut self, action: EngineAction) -> Task<Message> {
+        self.busy = true;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    let client = AudioClient::new()?;
+
+                    match action {
+                        EngineAction::Restart => EngineService::restart(&client),
+                        EngineAction::Quit => EngineService::stop(&client),
+                    }
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()))
+            },
+            move |result| cosmic::Action::App(Message::EngineActionFinished(action, result)),
+        )
     }
 
     fn execute(&mut self, operation: Operation) -> Task<Message> {

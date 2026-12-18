@@ -29,6 +29,32 @@ impl EngineService {
         Ok(())
     }
 
+    pub fn stop(client: &AudioClient) -> Result<(), AudioError> {
+        let output = Command::new("systemctl")
+            .args(["--user", "stop", Self::UNIT])
+            .output()
+            .map_err(|error| AudioError::Service(error.to_string()))?;
+
+        if !output.status.success() {
+            return Err(AudioError::Service(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ));
+        }
+
+        match client.status() {
+            Err(error) if Self::engine_missing(&error) => Ok(()),
+            Ok(_) => Err(AudioError::Service(
+                "An audio engine is still running outside the service".into(),
+            )),
+            Err(error) => Err(error),
+        }
+    }
+
+    pub fn restart(client: &AudioClient) -> Result<(), AudioError> {
+        Self::stop(client)?;
+        Self::ensure_running(client)
+    }
+
     pub fn start_at_login() -> Result<bool, AudioError> {
         let output = Command::new("systemctl")
             .args(["--user", "is-enabled", Self::UNIT])

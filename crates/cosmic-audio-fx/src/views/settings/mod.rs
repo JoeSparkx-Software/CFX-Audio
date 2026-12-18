@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::app::App;
-use crate::message::{Message, SettingsPage};
+use crate::message::{EngineAction, Message, SettingsPage};
 
 use cosmic::iced::{Alignment, Length};
 use cosmic::prelude::*;
@@ -49,12 +49,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     content = match app.settings_page {
         SettingsPage::General => {
-            let engine_status = if app.starting_engine {
-                "Starting"
-            } else if app.status.is_some() {
-                "Running"
-            } else {
-                "Disconnected"
+            let engine_status = match app.engine_action {
+                Some(EngineAction::Restart) => "Restarting...",
+                Some(EngineAction::Quit) => "Stopping...",
+                None if app.starting_engine => "Starting...",
+                None if app.status.is_some() => "Running",
+                None => "Disconnected",
             };
 
             content = content
@@ -91,6 +91,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 content = content.push(widget::text::body(error.as_str()));
             }
 
+            if let Some(error) = &app.engine_action_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            let controls_available = app.engine_action.is_none() && !app.starting_engine;
+
             content
                 .push(widget::text::title3("Background audio engine"))
                 .push(
@@ -103,6 +109,18 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .push(widget::text::body(
                     "Audio processing continues when the application window closes.",
                 ))
+                .push(
+                    widget::button::standard("Restart audio engine").on_press_maybe(
+                        controls_available
+                            .then_some(Message::EngineActionRequested(EngineAction::Restart)),
+                    ),
+                )
+                .push(
+                    widget::button::standard("Quit Cosmic Audio FX").on_press_maybe(
+                        controls_available
+                            .then_some(Message::EngineActionRequested(EngineAction::Quit)),
+                    ),
+                )
         }
 
         SettingsPage::Audio => content

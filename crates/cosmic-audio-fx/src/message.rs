@@ -10,10 +10,18 @@ pub struct Snapshot {
     pub device_error: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EngineAction {
+    Restart,
+    Quit,
+}
+
 #[derive(Debug, Clone)]
 pub enum Message {
     TogglePower,
     StartEngine,
+    EngineActionRequested(EngineAction),
+    EngineActionFinished(EngineAction, Result<(), String>),
     OpenSettings,
     LoadLoginPreference,
     SetLoginPreference(bool),
