@@ -239,6 +239,7 @@ struct PwState {
   pw_node* realNode = nullptr;        // current real output node
   struct spa_hook realNodeListener{};
   std::string realNodeName;
+  std::string previousOutputName;
 
   pw_stream* capStream = nullptr;
   pw_stream* playStream = nullptr;
@@ -285,6 +286,7 @@ struct PwState {
     capStream = playStream = nullptr;
     sinks.clear(); fxsoundNodeId = 0;
     defaultSinkName.clear(); prevSink.clear(); realNodeName.clear();
+    previousOutputName.clear();
     coreConnected.store(false); streamError.store(false); shuttingDown.store(false);
     for (auto& v : lastFxVol) v = 1.0f;
     lastFxVolCount = 2; lastFxMute = false; fxVolumeKnown = false;
@@ -320,6 +322,49 @@ SinkInfo* findSinkByNodeName(const std::string& name) {
   for (auto& entry : g.sinks)
     if (entry.second.nodeName == name) return &entry.second;
   return nullptr;
+}
+
+// Called with the PipeWire loop already locked.
+bool recoverDisconnectedOutput() {
+  const auto disconnected = g.realNodeName;
+
+  const std::string candidates[] = {
+      g.previousOutputName,
+      g.prevSink,
+      g.defaultSinkName
+  };
+
+  for (const auto& candidate : candidates) {
+    if (candidate.empty() ||
+        candidate == disconnected ||
+        candidate == kFxNodeName)
+      continue;
+
+    const auto* sink = findSinkByNodeName(candidate);
+
+    if (!sink || sink->isVirtual)
+      continue;
+
+    g.realNodeName = candidate;
+
+    flushBuffersInternal();
+
+    if (makePlaybackStream()) {
+      if (g_verbose)
+        printf("[pw] output fallback: '%s' -> '%s'\n",
+               disconnected.c_str(), candidate.c_str());
+
+      return true;
+    }
+  }
+
+  // Retain the disconnected target so it can reconnect later.
+  g.realNodeName = disconnected;
+
+  if (g_verbose)
+    printf("[pw] no suitable previous output available\n");
+
+  return false;
 }
 
 // ---- core / registry / metadata events ----
@@ -423,6 +468,9 @@ void registryGlobalRemove(void*, uint32_t id) {
       g.realNode = nullptr;
     }
     flushBuffersInternal();
+
+    if (g.startupComplete && !g.shuttingDown.load())
+      recoverDisconnectedOutput();
   }
 
   if (!isFx && g_cb) {
@@ -1173,10 +1221,23 @@ bool pwSetOutput(const std::string& nodeName) {
   SinkInfo* s = findSinkByNodeName(nodeName);
   if (!s) { pw_thread_loop_unlock(g.loop); return false; }
 
+  const auto previous = g.realNodeName;
+
+  const bool previousReady =
+      g.playStream != nullptr &&
+      findSinkByNodeName(previous) != nullptr &&
+      (pw_stream_get_state(g.playStream, nullptr) ==
+           PW_STREAM_STATE_STREAMING ||
+       pw_stream_get_state(g.playStream, nullptr) ==
+           PW_STREAM_STATE_PAUSED);
+
   g.realNodeName = nodeName;
 
   flushBuffersInternal();
   bool ok = makePlaybackStream();
+
+  if (ok && previousReady && previous != nodeName)
+    g.previousOutputName = previous;
   pw_thread_loop_unlock(g.loop);
   if (g_verbose) printf("[pw] output switched to '%s' (%s)\n", nodeName.c_str(), ok ? "ok" : "FAILED");
   return ok;
