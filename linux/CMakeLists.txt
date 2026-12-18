@@ -261,8 +261,13 @@ target_link_libraries(cafx_audio_runner PRIVATE
     CosmicAudioControl
 )
 
+set(CAFX_FACTORY_PRESET_DIR
+    "${REPO_ROOT}/assets/presets/factory"
+    CACHE PATH "Runtime factory preset directory"
+)
+
 target_compile_definitions(cafx_audio_runner PRIVATE
-    CAFX_FACTORY_PRESET_DIR="${REPO_ROOT}/assets/presets/factory"
+    CAFX_FACTORY_PRESET_DIR="${CAFX_FACTORY_PRESET_DIR}"
 )
 
 # Automated local IPC integration tests
@@ -414,4 +419,26 @@ add_test(
 
 set_tests_properties(settings_smoke PROPERTIES
     TIMEOUT 30
+)
+
+
+# Cosmic Audio FX native installation
+include(GNUInstallDirs)
+
+install(TARGETS cafx_audio_runner
+    RUNTIME DESTINATION
+        "${CMAKE_INSTALL_LIBEXECDIR}/cosmic-audio-fx"
+)
+
+install(PROGRAMS $<TARGET_FILE:cosmic-audio-fx>
+    DESTINATION "${CMAKE_INSTALL_BINDIR}"
+    RENAME cosmic-audio-fx-cli
+)
+
+install(DIRECTORY "${REPO_ROOT}/assets/presets/factory/"
+    DESTINATION
+        "${CMAKE_INSTALL_DATADIR}/cosmic-audio-fx/presets/factory"
+    FILES_MATCHING
+        PATTERN "*.fac"
+        PATTERN "*.usr"
 )
