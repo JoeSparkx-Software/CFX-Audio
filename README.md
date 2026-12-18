@@ -17,6 +17,11 @@ CFX Audio (CFX) is a free and open-source audio enhancement application for Linu
 
 Built with the COSMIC desktop environment as its initial priority, CFX aims to provide a consistent experience across other Linux desktop environments. It combines an established DSP foundation with a purpose-built Linux application architecture, its own visual identity and native system audio integration.
 
+CFX Audio is an independent community project and is not affiliated
+with, sponsored by or endorsed by System76.
+
+COSMIC™ is a trademark of System76.
+
 ### Acknowledgements
 
 CFX Audio would not have been possible without the open-source FxSound DSP engine. Our thanks go to the FxSound developers, the contributors who helped establish its Linux compatibility, and the wider open-source community.
