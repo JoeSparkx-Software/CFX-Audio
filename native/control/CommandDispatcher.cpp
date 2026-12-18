@@ -534,6 +534,157 @@ Json CommandDispatcher::dispatch(
         "Unknown method: " + method);
 }
 
+
+Json CommandDispatcher::snapshotSettings()
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    auto settings = getStatus();
+
+    settings.erase("running");
+    settings.erase("muted");
+
+    return settings;
+}
+
+void CommandDispatcher::restoreSettings(const Json& settings)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    const auto previous = getStatus();
+
+    try {
+        applySettings(settings);
+    } catch (...) {
+        try {
+            applySettings(previous);
+        } catch (...) {
+            throw std::runtime_error(
+                "Settings restoration and rollback failed");
+        }
+
+        throw;
+    }
+}
+
+void CommandDispatcher::applySettings(const Json& settings)
+{
+    const bool power =
+        settings.at("power").get<bool>();
+
+    const bool modified =
+        settings.at("modified").get<bool>();
+
+    const auto& preset =
+        settings.at("preset");
+
+    const auto& eq =
+        settings.at("equalizer");
+
+    const auto& effects =
+        settings.at("effects");
+
+    if (!preset.is_null() && !preset.is_string())
+        throw std::invalid_argument("Invalid saved preset");
+
+    if (!effects.is_object() ||
+        effects.size() != effectNames.size())
+        throw std::invalid_argument("Invalid saved effects");
+
+    for (const auto& effect : effectNames) {
+        if (!effects.contains(effect.first))
+            throw std::invalid_argument("Missing saved effect");
+    }
+
+    const auto& countValue = eq.at("num_bands");
+
+    if (!countValue.is_number_integer())
+        throw std::invalid_argument("Invalid saved EQ count");
+
+    const int count = countValue.get<int>();
+
+    if (count != 5 && count != 10 && count != 15 &&
+        count != 20 && count != 31)
+        throw std::invalid_argument("Invalid saved EQ count");
+
+    const auto& bands = eq.at("bands");
+
+    if (!bands.is_array() ||
+        bands.size() != static_cast<std::size_t>(count))
+        throw std::invalid_argument("Invalid saved EQ bands");
+
+    Json frequencies = Json::object();
+    Json gains = Json::object();
+
+    for (const auto& band : bands) {
+        const auto& indexValue = band.at("index");
+
+        if (!indexValue.is_number_integer())
+            throw std::invalid_argument("Invalid saved EQ index");
+
+        const int index = indexValue.get<int>();
+
+        if (index < 0 || index >= count)
+            throw std::invalid_argument("Invalid saved EQ index");
+
+        const auto key = std::to_string(index);
+
+        if (frequencies.contains(key))
+            throw std::invalid_argument("Duplicate saved EQ band");
+
+        frequencies[key] = band.at("frequency");
+        gains[key] = band.at("gain");
+    }
+
+    // Preset loading requires enhancement to be enabled.
+    // Restore the saved power state after applying all controls.
+    engine_.setEnabled(true);
+
+    if (preset.is_null()) {
+        selectedPreset_.clear();
+    } else {
+        dispatch("preset.set", {
+            {"name", preset}
+        });
+    }
+
+    dispatch("effects.set", {
+        {"effects", effects}
+    });
+
+    dispatch("eq.count.set", {
+        {"count", count}
+    });
+
+    dispatch("eq.frequencies.set", {
+        {"bands", frequencies}
+    });
+
+    dispatch("eq.gains.set", {
+        {"bands", gains}
+    });
+
+    dispatch("eq.balance.set", {
+        {"value", eq.at("balance")}
+    });
+
+    dispatch("eq.master_gain.set", {
+        {"value", eq.at("master_gain")}
+    });
+
+    dispatch("eq.filter_q.set", {
+        {"value", eq.at("filter_q")}
+    });
+
+    dispatch("eq.volume_leveling.set", {
+        {"value", eq.at("volume_leveling")}
+    });
+
+    modified_ = modified;
+
+    engine_.setEnabled(power);
+}
+
 Json CommandDispatcher::getStatus()
 {
     Json effects = Json::object();

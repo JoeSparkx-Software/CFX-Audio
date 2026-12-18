@@ -177,6 +177,76 @@ int main(int argc, char** argv)
     check(response["result"]["power"] == false,
           "Power disabled");
 
+
+    const auto saved = dispatcher.snapshotSettings();
+
+    call("power.set", {{"enabled", true}});
+    call("effects.set", {
+        {"effects", {{"bass", 1.0}}}
+    });
+    call("eq.count.set", {{"count", 15}});
+
+    dispatcher.restoreSettings(saved);
+
+    const auto restored = dispatcher.snapshotSettings();
+
+    check(restored["power"] == saved["power"],
+          "Saved power state restored");
+
+    check(restored["preset"] == saved["preset"],
+          "Saved preset restored");
+
+    check(restored["modified"] == saved["modified"],
+          "Modified preset state restored");
+
+    check(restored["equalizer"]["num_bands"] ==
+              saved["equalizer"]["num_bands"],
+          "Saved EQ resolution restored");
+
+    check(std::abs(
+              restored["effects"]["bass"].get<float>() -
+              saved["effects"]["bass"].get<float>()) < 0.01f,
+          "Saved effect values restored");
+
+    bool bandsRestored = true;
+
+    const auto& savedBands = saved["equalizer"]["bands"];
+    const auto& restoredBands = restored["equalizer"]["bands"];
+
+    bandsRestored = savedBands.size() == restoredBands.size();
+
+    if (bandsRestored) {
+        for (std::size_t i = 0; i < savedBands.size(); ++i) {
+            bandsRestored = bandsRestored &&
+                std::abs(
+                    savedBands[i]["gain"].get<float>() -
+                    restoredBands[i]["gain"].get<float>()) < 0.01f &&
+                std::abs(
+                    savedBands[i]["frequency"].get<float>() -
+                    restoredBands[i]["frequency"].get<float>()) < 0.1f;
+        }
+    }
+
+    check(bandsRestored,
+          "Saved EQ frequencies and gains restored");
+
+    auto invalidSettings = saved;
+    invalidSettings["effects"]["bass"] = 999.0;
+
+    bool rejected = false;
+
+    try {
+        dispatcher.restoreSettings(invalidSettings);
+    } catch (const std::exception&) {
+        rejected = true;
+    }
+
+    check(rejected,
+          "Invalid saved settings rejected");
+
+    check(dispatcher.snapshotSettings() == restored,
+          "Failed restoration preserves current settings");
+
     std::cout << "\nFinal status:\n"
               << call("status.get").dump(2)
               << "\n\nFailures: "

@@ -26,12 +26,16 @@ public:
     nlohmann::json execute(
         const nlohmann::json& request);
 
+    nlohmann::json snapshotSettings();
+    void restoreSettings(const nlohmann::json& settings);
+
 private:
     nlohmann::json dispatch(
         const std::string& method,
         const nlohmann::json& params);
 
     nlohmann::json getStatus();
+    void applySettings(const nlohmann::json& settings);
 
     CosmicAudioEngine& engine_;
     const PresetCatalog& presets_;

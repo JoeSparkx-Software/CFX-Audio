@@ -389,3 +389,29 @@ target_link_libraries(CosmicSpectrum PUBLIC
 target_link_libraries(CosmicAudioEngine PUBLIC
     CosmicSpectrum
 )
+
+# Persistent application settings
+target_sources(CosmicAudioControl PRIVATE
+    ${REPO_ROOT}/native/control/SettingsStore.cpp
+)
+
+add_executable(cafx_settings_smoke
+    ${REPO_ROOT}/tests/native/settings_smoke.cpp
+)
+
+target_link_libraries(cafx_settings_smoke PRIVATE
+    CosmicAudioControl
+)
+
+target_compile_options(cafx_settings_smoke PRIVATE
+    -Wall -Wextra -Werror
+)
+
+add_test(
+    NAME settings_smoke
+    COMMAND cafx_settings_smoke
+)
+
+set_tests_properties(settings_smoke PROPERTIES
+    TIMEOUT 30
+)

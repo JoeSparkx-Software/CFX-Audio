@@ -4,9 +4,13 @@
 #include "PresetCatalog.h"
 #include "CommandDispatcher.h"
 #include "ControlServer.h"
+#include "SettingsStore.h"
 #include "sndDevices_pw.h"
 
 #include <array>
+#include <atomic>
+#include <functional>
+#include <optional>
 #include <chrono>
 #include <csignal>
 #include <filesystem>
@@ -19,6 +23,94 @@ using cosmic_audio_fx::CosmicAudioEngine;
 using namespace std::chrono_literals;
 
 namespace {
+
+using Json = nlohmann::json;
+using cosmic_audio_fx::SettingsStore;
+
+class SettingsAutosave final {
+public:
+    using Snapshot = std::function<Json()>;
+
+    SettingsAutosave(
+        const SettingsStore& store,
+        Snapshot snapshot,
+        std::optional<Json> previous)
+        : store_(store),
+          snapshot_(std::move(snapshot)),
+          saved_(std::move(previous)),
+          worker_([this] { run(); })
+    {
+    }
+
+    ~SettingsAutosave()
+    {
+        stop();
+    }
+
+    SettingsAutosave(const SettingsAutosave&) = delete;
+    SettingsAutosave& operator=(const SettingsAutosave&) = delete;
+
+    void stop()
+    {
+        if (!worker_.joinable())
+            return;
+
+        stopping_.store(true);
+        worker_.join();
+
+        try {
+            saveIfChanged(snapshot_());
+        } catch (const std::exception& error) {
+            std::cerr << "[settings] final save failed: "
+                      << error.what() << '\n';
+        }
+    }
+
+private:
+    void saveIfChanged(const Json& current)
+    {
+        if (saved_ && *saved_ == current)
+            return;
+
+        store_.save(current);
+        saved_.emplace(current);
+
+        std::cout << "[settings] saved\n";
+    }
+
+    void run()
+    {
+        Json observed;
+        auto lastChange = std::chrono::steady_clock::now();
+
+        while (!stopping_.load()) {
+            try {
+                const auto current = snapshot_();
+                const auto now = std::chrono::steady_clock::now();
+
+                if (current != observed) {
+                    observed = current;
+                    lastChange = now;
+                } else if (now - lastChange >= 750ms) {
+                    saveIfChanged(current);
+                }
+            } catch (const std::exception& error) {
+                std::cerr << "[settings] autosave failed: "
+                          << error.what() << '\n';
+
+                std::this_thread::sleep_for(1s);
+            }
+
+            std::this_thread::sleep_for(250ms);
+        }
+    }
+
+    const SettingsStore& store_;
+    Snapshot snapshot_;
+    std::optional<Json> saved_;
+    std::atomic<bool> stopping_{false};
+    std::thread worker_;
+};
 
 volatile std::sig_atomic_t running = 1;
 
@@ -35,16 +127,19 @@ int main(int argc, char** argv)
     std::signal(SIGTERM, stopHandler);
 
     bool autoRoute = false;
+    std::optional<bool> routeOverride;
     std::filesystem::path preset;
 
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
 
         if (arg == "--auto-route") {
-            autoRoute = true;
+            routeOverride = true;
+        } else if (arg == "--manual-route") {
+            routeOverride = false;
         } else if (arg == "--help") {
             std::cout
-                << "Usage: cafx_audio_runner [--auto-route] [preset]\n";
+                << "Usage: cafx_audio_runner [--auto-route | --manual-route] [preset]\n";
             return 0;
         } else if (arg.rfind("--", 0) == 0 || !preset.empty()) {
             std::cerr << "Invalid argument: " << arg << '\n';
@@ -146,6 +241,49 @@ int main(int argc, char** argv)
                 return false;
             });
 
+        std::optional<SettingsStore> settingsStore;
+        std::optional<Json> savedSettings;
+        std::string preferredOutput;
+
+        const auto defaults = dispatcher.snapshotSettings();
+
+        try {
+            settingsStore.emplace(SettingsStore::defaultPath());
+
+            if (const auto loaded = settingsStore->load()) {
+                const bool savedRoute =
+                    loaded->value("auto_route", false);
+
+                const auto savedOutput =
+                    loaded->value("output", std::string{});
+
+                if (preset.empty()) {
+                    try {
+                        dispatcher.restoreSettings(*loaded);
+                    } catch (...) {
+                        dispatcher.restoreSettings(defaults);
+                        throw;
+                    }
+                }
+
+                autoRoute = savedRoute;
+                preferredOutput = savedOutput;
+                savedSettings.emplace(*loaded);
+
+                std::cout << "[settings] restored saved configuration\n";
+            }
+        } catch (const std::exception& error) {
+            std::cerr << "[settings] cannot load: "
+                      << error.what()
+                      << "\n[settings] saving disabled for this session\n";
+
+            settingsStore.reset();
+            savedSettings.reset();
+        }
+
+        if (routeOverride.has_value())
+            autoRoute = *routeOverride;
+
         cosmic_audio_fx::ControlServer server(
             dispatcher);
 
@@ -178,6 +316,22 @@ int main(int argc, char** argv)
             return 3;
         }
 
+        if (!preferredOutput.empty() &&
+            preferredOutput != pw::pwGetSelectedOutput())
+        {
+            const auto result = dispatcher.execute({
+                {"id", 1},
+                {"method", "device.set"},
+                {"params", {{"id", preferredOutput}}}
+            });
+
+            if (result.contains("error")) {
+                std::cerr
+                    << "[settings] saved output unavailable; "
+                    << "using current output\n";
+            }
+        }
+
         if (autoRoute) {
             const auto previous = pw::pwGetDefaultOutput();
 
@@ -208,12 +362,30 @@ int main(int argc, char** argv)
 
         server.start();
 
+        std::optional<SettingsAutosave> autosave;
+
+        if (settingsStore) {
+            autosave.emplace(
+                *settingsStore,
+                [&dispatcher, autoRoute] {
+                    auto settings = dispatcher.snapshotSettings();
+
+                    settings["auto_route"] = autoRoute;
+                    settings["output"] = pw::pwGetSelectedOutput();
+
+                    return settings;
+                },
+                savedSettings);
+        }
+
         std::cout << "Control socket: "
                   << server.socketPath()
                   << std::endl;
 
         std::cout << "\nCosmic Audio FX is running\n"
-                  << "Enhancement: ENABLED\n"
+                  << "Enhancement: "
+                  << (engine.isEnabled() ? "ENABLED" : "BYPASSED")
+                  << '\n'
                   << "Output: "
                   << pw::pwGetSelectedOutput()
                   << "\nRoute a music player to cosmic_audio_fx."
@@ -270,6 +442,9 @@ int main(int argc, char** argv)
                   << std::endl;
 
         server.stop();
+
+        if (autosave)
+            autosave->stop();
 
         return processingErrors == 0 ? 0 : 4;
 
