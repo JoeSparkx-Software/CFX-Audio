@@ -24,8 +24,11 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
         .spacing(8)
         .padding(8)
         .width(Length::Fill)
-        .push(toolbar::view(app))
-        .push(visualizer::view(app));
+        .push(toolbar::view(app));
+
+    if app.appearance.visualizer {
+        content = content.push(visualizer::view(app));
+    }
 
     if let Some(error) = &app.error {
         content = content.push(widget::text::body(error.as_str()));

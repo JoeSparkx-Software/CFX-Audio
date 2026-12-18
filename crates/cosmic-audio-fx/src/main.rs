@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 mod app;
+mod appearance;
 mod message;
 mod spectrum;
 mod theme;

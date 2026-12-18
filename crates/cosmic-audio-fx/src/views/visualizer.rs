@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::app::App;
+use crate::appearance::Motion;
 use crate::message::Message;
 use crate::spectrum::BAND_COUNT;
 use crate::theme;
@@ -15,6 +16,7 @@ use cosmic::widget::canvas::{Frame, Geometry, Path, Program, Stroke};
 use cosmic::{Renderer, Theme};
 
 struct SpectrumGraph {
+    reduced_motion: bool,
     levels: [f32; BAND_COUNT],
     peaks: [f32; BAND_COUNT],
 }
@@ -87,19 +89,21 @@ impl Program<Message, Theme, Renderer> for SpectrumGraph {
                 continue;
             }
 
-            // Outer soft glow.
-            frame.fill_rectangle(
-                Point::new(x - bar_width * 1.5, center - height),
-                Size::new(bar_width * 3.0, height * 1.7),
-                Color { a: 0.045, ..color },
-            );
+            if !self.reduced_motion {
+                // Outer soft glow.
+                frame.fill_rectangle(
+                    Point::new(x - bar_width * 1.5, center - height),
+                    Size::new(bar_width * 3.0, height * 1.7),
+                    Color { a: 0.045, ..color },
+                );
 
-            // Inner glow.
-            frame.fill_rectangle(
-                Point::new(x - bar_width, center - height),
-                Size::new(bar_width * 2.0, height),
-                Color { a: 0.12, ..color },
-            );
+                // Inner glow.
+                frame.fill_rectangle(
+                    Point::new(x - bar_width, center - height),
+                    Size::new(bar_width * 2.0, height),
+                    Color { a: 0.12, ..color },
+                );
+            }
 
             // Primary frequency bar.
             frame.fill_rectangle(
@@ -108,34 +112,36 @@ impl Program<Message, Theme, Renderer> for SpectrumGraph {
                 Color { a: 0.95, ..color },
             );
 
-            // Mirrored reflection, fading away from
-            // the central baseline.
-            let reflection = height * 0.82;
+            if !self.reduced_motion {
+                // Mirrored reflection, fading away from
+                // the central baseline.
+                let reflection = height * 0.82;
 
-            for segment in 0..4 {
-                let fraction = segment as f32 / 4.0;
+                for segment in 0..4 {
+                    let fraction = segment as f32 / 4.0;
 
-                frame.fill_rectangle(
-                    Point::new(x - bar_width / 2.0, center + reflection * fraction),
-                    Size::new(bar_width, reflection / 4.0),
-                    Color {
-                        a: 0.45 * (1.0 - fraction),
-                        ..color
-                    },
-                );
-            }
+                    frame.fill_rectangle(
+                        Point::new(x - bar_width / 2.0, center + reflection * fraction),
+                        Size::new(bar_width, reflection / 4.0),
+                        Color {
+                            a: 0.45 * (1.0 - fraction),
+                            ..color
+                        },
+                    );
+                }
 
-            // Falling peak indicator.
-            let peak = self.peaks[i].clamp(0.0, 1.0).powf(1.5);
+                // Falling peak indicator.
+                let peak = self.peaks[i].clamp(0.0, 1.0).powf(1.5);
 
-            if peak - level > 0.025 {
-                let y = center - peak * max_height;
+                if peak - level > 0.025 {
+                    let y = center - peak * max_height;
 
-                frame.fill_rectangle(
-                    Point::new(x - bar_width / 2.0, y),
-                    Size::new(bar_width, 1.0),
-                    Color { a: 0.6, ..color },
-                );
+                    frame.fill_rectangle(
+                        Point::new(x - bar_width / 2.0, y),
+                        Size::new(bar_width, 1.0),
+                        Color { a: 0.6, ..color },
+                    );
+                }
             }
         }
 
@@ -148,6 +154,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         widget::text::body("Audio engine disconnected").into()
     } else {
         widget::Canvas::new(SpectrumGraph {
+            reduced_motion: app.appearance.motion == Motion::Reduced,
             levels: app.spectrum.levels,
             peaks: app.spectrum.peaks,
         })

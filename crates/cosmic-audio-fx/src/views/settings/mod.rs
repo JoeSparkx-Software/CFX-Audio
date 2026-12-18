@@ -3,6 +3,7 @@
 mod presets;
 
 use crate::app::App;
+use crate::appearance::Motion;
 use crate::message::{EngineAction, Message, SettingsPage};
 
 use cosmic::iced::{Alignment, Length};
@@ -233,12 +234,82 @@ pub fn view(app: &App) -> Element<'_, Message> {
             }
         }
 
-        SettingsPage::Appearance => content
-            .push(widget::text::title3("Cosmic Audio FX theme"))
-            .push(widget::text::body("Independent application styling."))
-            .push(widget::text::body(
-                "Visualizer and accessibility preferences.",
-            )),
+        SettingsPage::Appearance => {
+            let available = !app.appearance_busy && !app.appearance_locked;
+
+            content = content
+                .push(widget::text::title3("Application theme"))
+                .push(widget::text::body(
+                    "Cosmic Audio FX — independent desktop styling",
+                ))
+                .push(widget::text::title3("Spectrum visualizer"))
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::text::body("Show visualizer").width(Length::Fill))
+                        .push(
+                            widget::button::standard(if app.appearance.visualizer {
+                                "Enabled"
+                            } else {
+                                "Disabled"
+                            })
+                            .on_press_maybe(
+                                available
+                                    .then_some(Message::SetVisualizer(!app.appearance.visualizer)),
+                            ),
+                        ),
+                )
+                .push(widget::text::title3("Animation mode"));
+
+            let mut modes = widget::row::with_capacity(3).spacing(8);
+
+            for mode in Motion::ALL {
+                let action = available.then_some(Message::SetMotion(mode));
+
+                let item: Element<'_, Message> = if app.appearance.motion == mode {
+                    widget::button::suggested(mode.label())
+                        .on_press_maybe(action)
+                        .into()
+                } else {
+                    widget::button::standard(mode.label())
+                        .on_press_maybe(action)
+                        .into()
+                };
+
+                modes = modes.push(item);
+            }
+
+            let description = match app.appearance.motion {
+                Motion::Smooth => "Approximately 60 FPS.",
+                Motion::Balanced => "Approximately 30 FPS.",
+                Motion::Reduced => "Approximately 15 FPS without glow, reflections or peaks.",
+            };
+
+            content = content
+                .push(modes)
+                .push(widget::text::body(description))
+                .push(
+                    widget::button::standard("Restore defaults")
+                        .on_press_maybe(available.then_some(Message::ResetAppearance)),
+                );
+
+            if app.appearance_busy {
+                content = content.push(widget::text::body("Saving preferences..."));
+            }
+
+            if let Some(error) = &app.appearance_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            if app.appearance_locked {
+                content = content.push(widget::text::body(
+                    "Appearance preferences could not be loaded.                      Back up the configuration file and restart the application.",
+                ));
+            }
+
+            content
+        }
 
         SettingsPage::Updates => content
             .push(widget::text::title3("Software updates"))

@@ -10,3 +10,5 @@ repository.workspace = true
 cosmic-audio-core = { path = "../audio-core" }
 libcosmic.workspace = true
 tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true

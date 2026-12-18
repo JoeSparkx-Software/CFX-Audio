@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::appearance::{Appearance, Motion};
+
 use cosmic_audio_core::{AudioStatus, DeviceList, Effect, Preset, Spectrum};
 
 #[derive(Debug, Clone)]
@@ -27,6 +29,10 @@ pub enum PresetAction {
 #[derive(Debug, Clone)]
 pub enum Message {
     TogglePower,
+    SetVisualizer(bool),
+    SetMotion(Motion),
+    ResetAppearance,
+    AppearanceSaved(Result<Appearance, String>),
     SetAutoRoute(bool),
     StartEngine,
     EngineActionRequested(EngineAction),

@@ -912,6 +912,8 @@ version = "0.1.0"
 dependencies = [
  "cosmic-audio-core",
  "libcosmic",
+ "serde",
+ "serde_json",
  "tokio",
 ]
 

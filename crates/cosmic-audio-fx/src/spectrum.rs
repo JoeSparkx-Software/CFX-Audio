@@ -59,11 +59,15 @@ impl SpectrumState {
         self.last_frame = Instant::now();
     }
 
-    pub fn should_request(&self, now: Instant) -> bool {
+    pub fn should_request(&self, now: Instant, interval: Duration) -> bool {
         !self.busy
             && self.last_request.is_none_or(|previous| {
                 now.duration_since(previous)
-                    >= Duration::from_millis(if self.available { 32 } else { 250 })
+                    >= if self.available {
+                        interval
+                    } else {
+                        Duration::from_millis(250)
+                    }
             })
     }
 

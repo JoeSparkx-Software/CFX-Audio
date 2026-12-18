@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::appearance::Appearance;
 use crate::message::{EngineAction, Message, PresetAction, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
 use crate::views;
@@ -46,6 +47,10 @@ pub struct App {
     pub devices: DeviceList,
     pub effect_values: [f32; 5],
     pub spectrum: SpectrumState,
+    pub appearance: Appearance,
+    pub appearance_busy: bool,
+    pub appearance_locked: bool,
+    pub appearance_error: Option<String>,
 
     pub busy: bool,
     pub starting_engine: bool,
@@ -101,6 +106,14 @@ impl cosmic::Application for App {
     }
 
     fn init(core: Core, _flags: Self::Flags) -> (Self, Task<Message>) {
+        let (appearance, appearance_error) =
+            match Appearance::path().and_then(|path| Appearance::load(&path)) {
+                Ok(preferences) => (preferences, None),
+                Err(error) => (Appearance::default(), Some(error.to_string())),
+            };
+
+        let appearance_locked = appearance_error.is_some();
+
         let mut app = Self {
             core,
             status: None,
@@ -108,6 +121,10 @@ impl cosmic::Application for App {
             devices: DeviceList::default(),
             effect_values: [0.0; 5],
             spectrum: SpectrumState::default(),
+            appearance,
+            appearance_busy: false,
+            appearance_locked,
+            appearance_error,
             busy: false,
             starting_engine: false,
             engine_action: None,
@@ -166,10 +183,11 @@ impl cosmic::Application for App {
             iced::time::every(REFRESH_INTERVAL).map(|_| Message::Tick)
         };
 
-        if !self.settings_open && self.status.is_some() {
+        if self.appearance.visualizer && !self.settings_open && self.status.is_some() {
             iced::Subscription::batch([
                 controls,
-                iced::time::every(Duration::from_millis(16)).map(|_| Message::SpectrumTick),
+                iced::time::every(self.appearance.motion.frame_interval())
+                    .map(|_| Message::SpectrumTick),
             ])
         } else {
             controls
@@ -306,6 +324,38 @@ impl cosmic::Application for App {
                 }
             }
 
+            Message::SetVisualizer(enabled) => {
+                let mut preferences = self.appearance;
+                preferences.visualizer = enabled;
+                self.save_appearance(preferences)
+            }
+
+            Message::SetMotion(motion) => {
+                let mut preferences = self.appearance;
+                preferences.motion = motion;
+                self.save_appearance(preferences)
+            }
+
+            Message::ResetAppearance => self.save_appearance(Appearance::default()),
+
+            Message::AppearanceSaved(result) => {
+                self.appearance_busy = false;
+
+                match result {
+                    Ok(preferences) => {
+                        self.appearance = preferences;
+                        self.appearance_error = None;
+                        self.spectrum.clear();
+                    }
+
+                    Err(error) => {
+                        self.appearance_error = Some(error);
+                    }
+                }
+
+                Task::none()
+            }
+
             Message::Tick => self.tick(),
 
             Message::SpectrumTick => self.spectrum_tick(),
@@ -313,7 +363,7 @@ impl cosmic::Application for App {
             Message::SpectrumLoaded(result) => {
                 self.spectrum.busy = false;
 
-                if self.settings_open || self.status.is_none() {
+                if !self.appearance.visualizer || self.settings_open || self.status.is_none() {
                     self.spectrum.clear();
                     return Task::none();
                 }
@@ -601,6 +651,29 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn save_appearance(&mut self, preferences: Appearance) -> Task<Message> {
+        if self.appearance_busy || self.appearance_locked {
+            return Task::none();
+        }
+
+        self.appearance_busy = true;
+        self.appearance_error = None;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || {
+                    let path = Appearance::path()?;
+                    preferences.save(&path)?;
+                    Ok::<Appearance, std::io::Error>(preferences)
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()))
+            },
+            |result| cosmic::Action::App(Message::AppearanceSaved(result)),
+        )
+    }
+
     fn queue_preset_action(&mut self, action: PresetAction) -> Task<Message> {
         if self.preset_working || self.status.is_none() || self.engine_action.is_some() {
             return Task::none();
@@ -636,7 +709,7 @@ impl App {
     }
 
     fn spectrum_tick(&mut self) -> Task<Message> {
-        if self.settings_open || self.status.is_none() {
+        if !self.appearance.visualizer || self.settings_open || self.status.is_none() {
             return Task::none();
         }
 
@@ -644,7 +717,10 @@ impl App {
 
         self.spectrum.animate(now);
 
-        if !self.spectrum.should_request(now) {
+        if !self
+            .spectrum
+            .should_request(now, self.appearance.motion.request_interval())
+        {
             return Task::none();
         }
 
