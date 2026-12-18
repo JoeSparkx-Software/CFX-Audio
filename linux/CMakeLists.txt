@@ -442,3 +442,25 @@ install(DIRECTORY "${REPO_ROOT}/assets/presets/factory/"
         PATTERN "*.fac"
         PATTERN "*.usr"
 )
+
+# Legacy string memory-safety regression tests
+add_executable(cafx_pstr_smoke
+    ${REPO_ROOT}/tests/native/pstr_smoke.cpp
+)
+
+target_include_directories(cafx_pstr_smoke PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/compat
+)
+
+target_link_libraries(cafx_pstr_smoke PRIVATE
+    "$<LINK_GROUP:RESCAN,AudioPassthruCore,DfxDsp>"
+)
+
+add_test(
+    NAME pstr_smoke
+    COMMAND cafx_pstr_smoke
+)
+
+set_tests_properties(pstr_smoke PROPERTIES
+    TIMEOUT 30
+)

@@ -27,6 +27,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <climits>
+#include <cwchar>
+#include <limits>
 
 #include "slout.h"
 #include "pstr.h"
@@ -1548,36 +1551,50 @@ int PT_DECLSPEC pstrReallocAndAppendString(char **cpp_main_string, char *cp_appe
  *   Realloc the passed main string to accomidate what already exists in that string and the
  *   new string which is appended to it.
  */
-int PT_DECLSPEC pstrReallocAndAppendString_Wide(wchar_t **wcpp_main_string, wchar_t *wcp_append_string)
+int PT_DECLSPEC pstrReallocAndAppendString_Wide(
+    wchar_t **wcpp_main_string,
+    wchar_t *wcp_append_string)
 {
-   int old_strlen;
-	int append_strlen;
-	int new_total_strlen;
+    if (wcpp_main_string == NULL)
+        return NOT_OKAY;
 
-	if (wcpp_main_string == NULL)
-		return(NOT_OKAY);
+    if (wcp_append_string == NULL)
+        return OKAY;
 
-	if (wcp_append_string == NULL)
-		return(OKAY);
+    const size_t old_length = *wcpp_main_string
+        ? std::wcslen(*wcpp_main_string)
+        : 0;
 
-	append_strlen = (int)wcslen(wcp_append_string);
+    const size_t append_length =
+        std::wcslen(wcp_append_string);
 
-	if (*wcpp_main_string == NULL)
-		old_strlen = 0;
-	else
-		old_strlen = (int)wcslen(*wcpp_main_string);
+    const size_t max_chars =
+        (std::numeric_limits<size_t>::max)() / sizeof(wchar_t);
 
-	new_total_strlen = old_strlen + append_strlen;
+    if (old_length >= max_chars ||
+        append_length > max_chars - old_length - 1)
+        return NOT_OKAY;
 
-	/* ReAllocate the main string to accomidate the new string being appended to it. */
-	*wcpp_main_string = (wchar_t *)realloc(*wcpp_main_string, (new_total_strlen + 1) * sizeof(wchar_t));
+    const size_t new_length = old_length + append_length;
 
-	if (old_strlen == 0)
-		*wcpp_main_string[0] = L'\0';
+    auto *result = static_cast<wchar_t *>(
+        malloc((new_length + 1) * sizeof(wchar_t)));
 
-	wcscat(*wcpp_main_string, wcp_append_string);
+    if (result == NULL)
+        return NOT_OKAY;
 
-	return(OKAY);
+    if (old_length != 0)
+        std::wmemcpy(result, *wcpp_main_string, old_length);
+
+    std::wmemcpy(
+        result + old_length,
+        wcp_append_string,
+        append_length + 1);
+
+    free(*wcpp_main_string);
+    *wcpp_main_string = result;
+
+    return OKAY;
 }
 
 /*
@@ -1639,96 +1656,61 @@ int PT_DECLSPEC pstrGetLastError_Wide(wchar_t *wcp_last_error, int i_buffer_leng
  *               wcp_result_string = "abcg"
  *  
  */
-int PT_DECLSPEC pstrRemoveIndexBasedSubset_WithAllocation(wchar_t * wcp_original_string, int i_start_index, int i_end_index, 
-														  wchar_t ** wcpp_result_string, int * ip_result_string_length)
+int PT_DECLSPEC pstrRemoveIndexBasedSubset_WithAllocation(
+    wchar_t *wcp_original_string,
+    int i_start_index,
+    int i_end_index,
+    wchar_t **wcpp_result_string,
+    int *ip_result_string_length)
 {
-	int i_first_half_string_size;
-	int i_second_half_string_size;
-	int i_original_string_strlen;
-	wchar_t * wcp_first_half_string;
-	wchar_t * wcp_second_half_string;
+    if (wcpp_result_string == NULL ||
+        ip_result_string_length == NULL)
+        return NOT_OKAY;
 
-	if (wcp_original_string == NULL)
-		return(NOT_OKAY);
+    *wcpp_result_string = NULL;
+    *ip_result_string_length = 0;
 
-	*wcpp_result_string = NULL;
-	wcp_first_half_string = NULL;
-	wcp_second_half_string = NULL;
-	*ip_result_string_length = 0;
+    if (wcp_original_string == NULL ||
+        i_start_index < 0 ||
+        i_end_index < i_start_index)
+        return NOT_OKAY;
 
-	/* Make sure the index values passed are legal */
-	i_original_string_strlen = wcslen(wcp_original_string);
-	if ((i_start_index < 0) || (i_start_index >= i_original_string_strlen))
-		return(NOT_OKAY);
-	if ((i_end_index < 0) || (i_end_index >= i_original_string_strlen))
-		return(NOT_OKAY);
-	if (i_start_index > i_end_index)
-		return(NOT_OKAY);
+    const size_t original_length =
+        std::wcslen(wcp_original_string);
 
-	// Calculate size of first half of string (includes terminal null)
-	i_first_half_string_size = i_start_index + 1; 
-	// Allocate first half of the string
-	wcp_first_half_string = (wchar_t *)calloc(i_first_half_string_size, sizeof(wchar_t) );
-	if (wcp_first_half_string == NULL)
-		return(NOT_OKAY);
+    const size_t start = static_cast<size_t>(i_start_index);
+    const size_t end = static_cast<size_t>(i_end_index);
 
-	/* 
-	 * Copy from the beginning of the original string up to
-	 * For example: 
-	 *  wcp_original_string = "abcdefg", i_start_index = 3, then wcp_first_half_string = "abc"
-	 */
-	wcsncpy(wcp_first_half_string, wcp_original_string, i_start_index);
+    if (start >= original_length || end >= original_length)
+        return NOT_OKAY;
 
-	// wscncpy doesn't append null so we need to do it
-	wcp_first_half_string[i_first_half_string_size - 1] = L'\0';
-	
-	// Calculate size of second half of string (includes terminal null)
-	i_second_half_string_size = i_original_string_strlen - i_end_index; 
+    const size_t removed_length = end - start + 1;
+    const size_t new_length = original_length - removed_length;
 
-	// Allocate second half of the string
-	wcp_second_half_string = (wchar_t *)calloc( i_second_half_string_size, sizeof(wchar_t) );
-	if (wcp_second_half_string == NULL)
-	{
-		free(wcp_first_half_string);
-		return(NOT_OKAY);
-	}
-	
-	/* 
-	 * Copy from the end of the skipped portion of original string to end of original string
-	 * For example: 
-	 *  wcp_original_string = "abcdefg", i_end_index = 5, then wcp_second_half_string = "g"
-	 */
-	wcsncpy(wcp_second_half_string, wcp_original_string + i_end_index + 1, 
-		     i_original_string_strlen - i_end_index - 1);
+    const size_t max_chars =
+        (std::numeric_limits<size_t>::max)() / sizeof(wchar_t);
 
-	// wscncpy doesn't append null so we need to do it
-	wcp_second_half_string[i_second_half_string_size - 1] = L'\0'; 
+    if (new_length > static_cast<size_t>(INT_MAX) ||
+        new_length >= max_chars)
+        return NOT_OKAY;
 
-	// Combine two strings together into the final new XML string
-	if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_first_half_string) != OKAY)
-	{
-		free(wcp_first_half_string);
-		free(wcp_second_half_string);
-		*wcpp_result_string = NULL;
-	
-		return(NOT_OKAY);
-	}
-	if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_second_half_string) != OKAY)
-	{
-		free(wcp_first_half_string);
-		free(wcp_second_half_string);
-		free(wcpp_result_string);
-		*wcpp_result_string = NULL;
+    auto *result = static_cast<wchar_t *>(
+        malloc((new_length + 1) * sizeof(wchar_t)));
 
-		return(NOT_OKAY);
-	}
+    if (result == NULL)
+        return NOT_OKAY;
 
-	free(wcp_first_half_string);
-	free(wcp_second_half_string);
+    std::wmemcpy(result, wcp_original_string, start);
 
-	*ip_result_string_length = wcslen(*wcpp_result_string);
+    std::wmemcpy(
+        result + start,
+        wcp_original_string + end + 1,
+        original_length - end);
 
-	return(OKAY);
+    *wcpp_result_string = result;
+    *ip_result_string_length = static_cast<int>(new_length);
+
+    return OKAY;
 }
 
 /*
@@ -1741,120 +1723,70 @@ int PT_DECLSPEC pstrRemoveIndexBasedSubset_WithAllocation(wchar_t * wcp_original
  *  For example: wcp_original_string = "abcdefg", i_start_index = 3, wcp_string_to_insert = "123", then
  *               wcp_result_string = "abc123defg"
  */
-int PT_DECLSPEC pstrInsertIndexBasedSubset_WithAllocation(wchar_t * wcp_original_string, int i_start_index, 
-														  wchar_t * wcp_string_to_insert, 
-														  wchar_t ** wcpp_result_string, int * ip_result_string_length)
+int PT_DECLSPEC pstrInsertIndexBasedSubset_WithAllocation(
+    wchar_t *wcp_original_string,
+    int i_start_index,
+    wchar_t *wcp_string_to_insert,
+    wchar_t **wcpp_result_string,
+    int *ip_result_string_length)
 {
-	if(wcp_original_string == NULL || i_start_index < 0)
-		return(NOT_OKAY);
+    if (wcpp_result_string == NULL ||
+        ip_result_string_length == NULL)
+        return NOT_OKAY;
 
-	int i_first_half_string_size;
-	int i_second_half_string_size;
-	int i_original_string_strlen;
-	wchar_t * wcp_first_half_string;
-	wchar_t * wcp_second_half_string;
+    *wcpp_result_string = NULL;
+    *ip_result_string_length = 0;
 
-	*wcpp_result_string = NULL;
-	wcp_first_half_string = NULL;
-	wcp_second_half_string = NULL;
-	*ip_result_string_length = 0;
+    if (wcp_original_string == NULL || i_start_index < 0)
+        return NOT_OKAY;
 
-	/* Make sure the index values passed are legal */
-	i_original_string_strlen = wcslen(wcp_original_string);
-	if (i_start_index < 0)
-		return(NOT_OKAY);
+    const size_t original_length =
+        std::wcslen(wcp_original_string);
 
-	/* Speical case: If the i_start_index is greater then the length of the string, just append it. */
-	if (i_start_index >= i_original_string_strlen)
-	{
-		if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_original_string) != OKAY)
-		{
-			return(NOT_OKAY);
-		}
+    const size_t insert_length = wcp_string_to_insert
+        ? std::wcslen(wcp_string_to_insert)
+        : 0;
 
-		if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_string_to_insert) != OKAY)
-		{
-			free(wcpp_result_string);
-			return(NOT_OKAY);
-		}
+    const size_t max_chars =
+        (std::numeric_limits<size_t>::max)() / sizeof(wchar_t);
 
-		*ip_result_string_length = wcslen(*wcpp_result_string);
+    if (original_length > static_cast<size_t>(INT_MAX) ||
+        insert_length >
+            static_cast<size_t>(INT_MAX) - original_length ||
+        original_length >= max_chars ||
+        insert_length > max_chars - original_length - 1)
+        return NOT_OKAY;
 
-		return(OKAY);
-	}
+    size_t position = static_cast<size_t>(i_start_index);
 
-	// Calculate size of first half of string (includes terminal null)
-	i_first_half_string_size = i_start_index + 1;
+    if (position > original_length)
+        position = original_length;
 
-	// Allocate first half of the string
-	wcp_first_half_string = (wchar_t *)calloc( i_first_half_string_size, sizeof(wchar_t) );
-	if (wcp_first_half_string == NULL)
-		return(NOT_OKAY);
+    const size_t new_length = original_length + insert_length;
 
-	/* 
-	 * Copy from the beginning of the original string up to
-	 * For example: 
-	 *  wcp_original_string = "abcdefg", i_start_index = 3, then wcp_first_half_string = "abc"
-	 */
-	wcsncpy(wcp_first_half_string, wcp_original_string, i_start_index);
+    auto *result = static_cast<wchar_t *>(
+        malloc((new_length + 1) * sizeof(wchar_t)));
 
-	// wscncpy doesn't append null so we need to do it
-	wcp_first_half_string[i_first_half_string_size - 1] = L'\0';
+    if (result == NULL)
+        return NOT_OKAY;
 
-	// Calculate size of second half of string (includes terminal null)
-	i_second_half_string_size = i_original_string_strlen - i_start_index + 1;
+    std::wmemcpy(result, wcp_original_string, position);
 
-	// Allocate second half of the string
-	wcp_second_half_string = (wchar_t *)calloc( i_second_half_string_size, sizeof(wchar_t) );
-	if (wcp_second_half_string == NULL)
-		return(NOT_OKAY);
+    if (insert_length != 0)
+        std::wmemcpy(
+            result + position,
+            wcp_string_to_insert,
+            insert_length);
 
-	/* 
-	 * Copy from the end of the skipped portion of original string to end of original string
-	 * For example: 
-	 *  wcp_original_string = "abcdefg",i_start_index = 3, then wcp_second_half_string = "defg"
-	 */
-	wcsncpy(wcp_second_half_string, wcp_original_string + i_start_index, i_original_string_strlen - i_start_index);
+    std::wmemcpy(
+        result + position + insert_length,
+        wcp_original_string + position,
+        original_length - position + 1);
 
-	// wscncpy doesn't append null so we need to do it
-	wcp_second_half_string[i_second_half_string_size - 1] = L'\0';
+    *wcpp_result_string = result;
+    *ip_result_string_length = static_cast<int>(new_length);
 
-	// Combine two strings together into the final new string
-	if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_first_half_string) != OKAY)
-	{
-		free(wcp_first_half_string);
-		free(wcp_second_half_string);
-		*wcpp_result_string = NULL;
-	
-		return(NOT_OKAY);
-	}
-
-	if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_string_to_insert) != OKAY)
-	{
-		free(wcp_first_half_string);
-		free(wcp_second_half_string);
-		free(wcpp_result_string);
-		*wcpp_result_string = NULL;
-
-		return(NOT_OKAY);
-	}
-
-	if (pstrReallocAndAppendString_Wide(wcpp_result_string, wcp_second_half_string) != OKAY)
-	{
-		free(wcp_first_half_string);
-		free(wcp_second_half_string);
-		free(wcpp_result_string);
-		*wcpp_result_string = NULL;
-
-		return(NOT_OKAY);
-	}
-
-	free(wcp_first_half_string);
-	free(wcp_second_half_string);
-
-	*ip_result_string_length = wcslen(*wcpp_result_string);
-
-	return(OKAY);
+    return OKAY;
 }
 
 /*
