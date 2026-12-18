@@ -34,6 +34,22 @@ install -Dm644 \
     "$ROOT/assets/icons/cosmic-audio-fx.svg" \
     "$STAGE/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
 
+# Application-specific symbolic icon theme
+ICON_THEME="CosmicAudioFX"
+ICON_SOURCE="$ROOT/assets/icons/$ICON_THEME"
+ICON_DEST="$STAGE/usr/share/icons/$ICON_THEME"
+
+install -Dm644 \
+    "$ICON_SOURCE/index.theme" \
+    "$ICON_DEST/index.theme"
+
+for icon in "$ICON_SOURCE"/scalable/actions/*.svg
+do
+    install -Dm644 \
+        "$icon" \
+        "$ICON_DEST/scalable/actions/$(basename "$icon")"
+done
+
 # Installed systemd user service
 UNIT="$STAGE/usr/lib/systemd/user/cosmic-audio-fx.service"
 
