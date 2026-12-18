@@ -29,6 +29,46 @@ impl EngineService {
         Ok(())
     }
 
+    pub fn start_at_login() -> Result<bool, AudioError> {
+        let output = Command::new("systemctl")
+            .args(["--user", "is-enabled", Self::UNIT])
+            .output()
+            .map_err(|error| AudioError::Service(error.to_string()))?;
+
+        let state = String::from_utf8_lossy(&output.stdout);
+
+        match state.trim() {
+            "enabled" => Ok(true),
+            "disabled" | "enabled-runtime" => Ok(false),
+            _ => {
+                let message = String::from_utf8_lossy(&output.stderr);
+
+                Err(AudioError::Service(format!(
+                    "Cannot determine startup preference: {} {}",
+                    state.trim(),
+                    message.trim(),
+                )))
+            }
+        }
+    }
+
+    pub fn set_start_at_login(enabled: bool) -> Result<bool, AudioError> {
+        let action = if enabled { "enable" } else { "disable" };
+
+        let output = Command::new("systemctl")
+            .args(["--user", action, Self::UNIT])
+            .output()
+            .map_err(|error| AudioError::Service(error.to_string()))?;
+
+        if !output.status.success() {
+            return Err(AudioError::Service(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ));
+        }
+
+        Self::start_at_login()
+    }
+
     fn engine_missing(error: &AudioError) -> bool {
         matches!(
             error,

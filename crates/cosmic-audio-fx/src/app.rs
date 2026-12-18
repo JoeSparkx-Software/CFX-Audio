@@ -51,6 +51,9 @@ pub struct App {
     pub error: Option<String>,
 
     pub settings_open: bool,
+    pub login_enabled: Option<bool>,
+    pub login_busy: bool,
+    pub login_error: Option<String>,
     pub settings_page: SettingsPage,
 
     pending_power: Option<bool>,
@@ -99,6 +102,9 @@ impl cosmic::Application for App {
             pending_start_engine: false,
             error: None,
             settings_open: false,
+            login_enabled: None,
+            login_busy: false,
+            login_error: None,
             settings_page: SettingsPage::General,
             pending_power: None,
             pending_device: None,
@@ -259,6 +265,28 @@ impl cosmic::Application for App {
             Message::OpenSettings => {
                 self.settings_open = true;
                 self.spectrum.clear();
+                self.load_login_preference(None)
+            }
+
+            Message::LoadLoginPreference => self.load_login_preference(None),
+
+            Message::SetLoginPreference(enabled) => self.load_login_preference(Some(enabled)),
+
+            Message::LoginPreferenceLoaded(result) => {
+                self.login_busy = false;
+
+                match result {
+                    Ok(enabled) => {
+                        self.login_enabled = Some(enabled);
+                        self.login_error = None;
+                    }
+
+                    Err(error) => {
+                        self.login_enabled = None;
+                        self.login_error = Some(error);
+                    }
+                }
+
                 Task::none()
             }
 
@@ -269,7 +297,12 @@ impl cosmic::Application for App {
 
             Message::SettingsPageSelected(page) => {
                 self.settings_page = page;
-                Task::none()
+
+                if page == SettingsPage::General {
+                    self.load_login_preference(None)
+                } else {
+                    Task::none()
+                }
             }
 
             Message::TogglePower => {
@@ -420,6 +453,28 @@ impl cosmic::Application for App {
 }
 
 impl App {
+    fn load_login_preference(&mut self, desired: Option<bool>) -> Task<Message> {
+        if self.login_busy {
+            return Task::none();
+        }
+
+        self.login_busy = true;
+        self.login_error = None;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || match desired {
+                    Some(enabled) => EngineService::set_start_at_login(enabled),
+                    None => EngineService::start_at_login(),
+                })
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| result.map_err(|error| error.to_string()))
+            },
+            |result| cosmic::Action::App(Message::LoginPreferenceLoaded(result)),
+        )
+    }
+
     fn spectrum_tick(&mut self) -> Task<Message> {
         if self.settings_open || self.status.is_none() {
             return Task::none();

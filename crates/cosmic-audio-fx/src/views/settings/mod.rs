@@ -48,12 +48,62 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(heading);
 
     content = match app.settings_page {
-        SettingsPage::General => content
-            .push(widget::text::title3("Application behaviour"))
-            .push(widget::text::body(
-                "Background processing and startup preferences.",
-            ))
-            .push(widget::text::body("Configuration not yet implemented.")),
+        SettingsPage::General => {
+            let engine_status = if app.starting_engine {
+                "Starting"
+            } else if app.status.is_some() {
+                "Running"
+            } else {
+                "Disconnected"
+            };
+
+            content = content
+                .push(widget::text::title3("Startup"))
+                .push(widget::text::body(
+                    "Start audio processing automatically when you log in.",
+                ));
+
+            let startup_control: Element<'_, Message> = match app.login_enabled {
+                Some(enabled) => {
+                    widget::button::standard(if enabled { "Enabled" } else { "Disabled" })
+                        .on_press_maybe(
+                            (!app.login_busy).then_some(Message::SetLoginPreference(!enabled)),
+                        )
+                        .into()
+                }
+
+                None if app.login_busy => widget::text::body("Checking...").into(),
+
+                None => widget::button::standard("Retry")
+                    .on_press(Message::LoadLoginPreference)
+                    .into(),
+            };
+
+            content = content.push(
+                widget::row::with_capacity(2)
+                    .align_y(Alignment::Center)
+                    .spacing(12)
+                    .push(widget::text::body("Start at login").width(Length::Fill))
+                    .push(startup_control),
+            );
+
+            if let Some(error) = &app.login_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            content
+                .push(widget::text::title3("Background audio engine"))
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::text::body("Engine status").width(Length::Fill))
+                        .push(widget::text::body(engine_status)),
+                )
+                .push(widget::text::body(
+                    "Audio processing continues when the application window closes.",
+                ))
+        }
 
         SettingsPage::Audio => content
             .push(widget::text::title3("Audio configuration"))
