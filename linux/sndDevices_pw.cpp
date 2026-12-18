@@ -824,8 +824,9 @@ void setDefaultViaWpctl(const std::string& nodeName) {
 bool setDefaultMeta(const std::string& nodeName) {
   if (!g.meta) return false;
   std::string json = std::string("{\"name\": \"") + nodeName + "\"}";
-  pw_metadata_set_property(g.meta, 0, "default.configured.audio.sink", "Spa:String:JSON", json.c_str());
-  return true;
+  return pw_metadata_set_property(
+      g.meta, 0, "default.configured.audio.sink",
+      "Spa:String:JSON", json.c_str()) >= 0;
 }
 
 }  // namespace
@@ -1187,6 +1188,12 @@ std::string pwGetSelectedOutput() {
   std::string name = g.realNodeName;
   pw_thread_loop_unlock(g.loop);
   return name;
+}
+
+std::string pwGetDefaultOutput() {
+  if (!g.loop) return "";
+  PwLoopLock lock(g.loop);
+  return g.defaultSinkName;
 }
 
 bool pwSetDefaultFxsound() {

@@ -34,12 +34,30 @@ int main(int argc, char** argv)
     std::signal(SIGINT, stopHandler);
     std::signal(SIGTERM, stopHandler);
 
+    bool autoRoute = false;
+    std::filesystem::path preset;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+
+        if (arg == "--auto-route") {
+            autoRoute = true;
+        } else if (arg == "--help") {
+            std::cout
+                << "Usage: cafx_audio_runner [--auto-route] [preset]\n";
+            return 0;
+        } else if (arg.rfind("--", 0) == 0 || !preset.empty()) {
+            std::cerr << "Invalid argument: " << arg << '\n';
+            return 1;
+        } else {
+            preset = arg;
+        }
+    }
+
     try {
         CosmicAudioEngine engine;
 
-        if (argc > 1) {
-            const auto preset =
-                std::filesystem::path(argv[1]);
+        if (!preset.empty()) {
 
             if (!engine.loadPreset(preset.wstring())) {
                 std::cerr << "Failed to load preset\n";
@@ -158,6 +176,34 @@ int main(int argc, char** argv)
         if (!ready) {
             std::cerr << "Audio streams not ready\n";
             return 3;
+        }
+
+        if (autoRoute) {
+            const auto previous = pw::pwGetDefaultOutput();
+
+            std::cout << "Previous system output: "
+                      << previous << std::endl;
+
+            pw::pwSetDefaultFxsound();
+
+            bool activated = false;
+
+            for (int i = 0; i < 20 && running; ++i) {
+                if (pw::pwGetDefaultOutput() == "cosmic_audio_fx") {
+                    activated = true;
+                    break;
+                }
+
+                std::this_thread::sleep_for(100ms);
+            }
+
+            if (activated) {
+                std::cout << "Automatic routing: ACTIVE"
+                          << std::endl;
+            } else {
+                std::cerr << "Automatic routing could not be confirmed"
+                          << std::endl;
+            }
         }
 
         server.start();

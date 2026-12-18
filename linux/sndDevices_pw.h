@@ -38,6 +38,7 @@ bool pwConnectedAndSinkReady();  // replaces FxController.cpp:1504 driver check
 std::vector<PwDevice> pwListSinks();  // excludes fxsound sink from output list
 bool pwSetOutput(const std::string& nodeName);  // recreate playback target; never fxsound
 std::string pwGetSelectedOutput();  // current targeted real sink node name
+std::string pwGetDefaultOutput();
 bool pwSetDefaultFxsound();  // metadata + wpctl fallback
 bool pwRestorePrevious(const std::string& prevSink, bool currentIsFxsound);
 void pwFlushBuffers();  // zero out capture & playback ring buffers and reset cursors
