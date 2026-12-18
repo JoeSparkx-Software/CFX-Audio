@@ -289,6 +289,7 @@ mod tests {
     #[test]
     fn cached_version_compared_against_installed_version() {
         let mut preferences = UpdatePreferences::default();
+        preferences.set_channel(UpdateChannel::Preview);
 
         preferences.cache_report(&UpdateReport {
             latest: Some(ReleaseInfo {

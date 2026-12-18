@@ -899,7 +899,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-audio-core"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -908,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "cosmic-audio-fx"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "cosmic-audio-core",
  "libcosmic",

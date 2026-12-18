@@ -189,9 +189,7 @@ jobs:
 
       - name: Generate Debian package
         run: |
-          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
-
-          VERSION="${VERSION}~alpha1+ci${GITHUB_RUN_NUMBER}"
+          VERSION="$(python3 packaging/package-version.py deb)"
 
           ./packaging/debian/build-deb.sh "$STAGE" "$VERSION"
 
@@ -323,9 +321,8 @@ jobs:
 
       - name: Generate RPM package
         run: |
-          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
-
-          RELEASE="0.1.alpha1.ci${GITHUB_RUN_NUMBER}"
+          VERSION="$(python3 packaging/package-version.py rpm-version)"
+          RELEASE="$(python3 packaging/package-version.py rpm-release)"
 
           ./packaging/rpm/build-rpm.sh \
             "$STAGE" "$VERSION" "$RELEASE"

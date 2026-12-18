@@ -377,3 +377,6 @@ CMakeUserPresets.json
 
 # Local IDE configuration
 /.vscode/
+
+# Local distribution artifacts
+/dist/
