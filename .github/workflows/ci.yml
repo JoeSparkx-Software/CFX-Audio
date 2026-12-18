@@ -105,3 +105,116 @@ jobs:
 
       - name: Run Rust tests
         run: cargo test --workspace --locked
+
+  package:
+    name: Debian package
+    needs: [native, rust]
+    if: >-
+      github.event_name != 'pull_request' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        github.ref == 'refs/heads/feature/linux-engine-integration' ||
+        startsWith(github.ref, 'refs/heads/release/')
+      )
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+      DEB_MAINTAINER: "JoeSparkx Software <90148778+JoeSparkx@users.noreply.github.com>"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Install build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            dpkg-dev \
+            desktop-file-utils \
+            libpipewire-0.3-dev \
+            libsystemd-dev \
+            nlohmann-json3-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libdbus-1-dev
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      - name: Build native release
+        run: |
+          cmake -S linux -B build-package-native \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cosmic-audio-fx/presets/factory
+
+          cmake --build build-package-native --parallel 2
+
+          ctest --test-dir build-package-native \
+            --output-on-failure \
+            --no-tests=error
+
+      - name: Build graphical application
+        run: cargo build --release --locked -p cosmic-audio-fx
+
+      - name: Stage application
+        run: |
+          STAGE="$(mktemp -d "$RUNNER_TEMP/cafx-package.XXXXXX")"
+
+          DESTDIR="$STAGE" cmake --install build-package-native
+
+          ./packaging/stage-desktop.sh "$STAGE"
+
+          desktop-file-validate \
+            "$STAGE/usr/share/applications/"*.desktop
+
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Generate Debian package
+        run: |
+          VERSION="$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')"
+
+          VERSION="${VERSION}~alpha1+ci${GITHUB_RUN_NUMBER}"
+
+          ./packaging/debian/build-deb.sh "$STAGE" "$VERSION"
+
+      - name: Verify package
+        run: |
+          DEB="$(find dist -maxdepth 1 -name '*.deb' -print -quit)"
+
+          test -n "$DEB"
+
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB"
+
+          apt-get -s install "./$DEB"
+
+          cd dist
+          sha256sum *.deb > SHA256SUMS
+
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: cosmic-audio-fx-debian-amd64
+          path: |
+            dist/*.deb
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
