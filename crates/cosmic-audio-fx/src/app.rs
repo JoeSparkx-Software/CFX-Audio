@@ -9,7 +9,8 @@ use cosmic::prelude::*;
 use cosmic::{Core, executor, iced};
 
 use cosmic_audio_core::{
-    AudioClient, AudioError, AudioStatus, DeviceList, Effect, EqualizerResolution, Preset,
+    AudioClient, AudioError, AudioStatus, DeviceList, Effect, EngineService, EqualizerResolution,
+    Preset,
 };
 
 use std::collections::BTreeMap;
@@ -20,6 +21,7 @@ const REFRESH_INTERVAL: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
 enum Operation {
+    Connect,
     Refresh,
     Power(bool),
     Preset(String),
@@ -44,6 +46,8 @@ pub struct App {
     pub spectrum: SpectrumState,
 
     pub busy: bool,
+    pub starting_engine: bool,
+    pending_start_engine: bool,
     pub error: Option<String>,
 
     pub settings_open: bool,
@@ -91,6 +95,8 @@ impl cosmic::Application for App {
             effect_values: [0.0; 5],
             spectrum: SpectrumState::default(),
             busy: false,
+            starting_engine: false,
+            pending_start_engine: false,
             error: None,
             settings_open: false,
             settings_page: SettingsPage::General,
@@ -112,7 +118,7 @@ impl cosmic::Application for App {
             Task::none()
         };
 
-        let load_task = app.execute(Operation::Refresh);
+        let load_task = app.execute(Operation::Connect);
 
         (app, Task::batch([title_task, load_task]))
     }
@@ -145,6 +151,8 @@ impl cosmic::Application for App {
     fn update(&mut self, message: Message) -> Task<Message> {
         match message {
             Message::Loaded(result) => {
+                let was_starting = self.starting_engine;
+                self.starting_engine = false;
                 self.busy = false;
                 self.last_refresh = Instant::now();
 
@@ -189,7 +197,10 @@ impl cosmic::Application for App {
                     }
 
                     Err(error) => {
-                        self.error = Some(error);
+                        if was_starting || self.status.is_some() || self.error.is_none() {
+                            self.error = Some(error);
+                        }
+
                         self.status = None;
                         self.spectrum.clear();
                         self.presets.clear();
@@ -205,6 +216,19 @@ impl cosmic::Application for App {
                 }
 
                 Task::none()
+            }
+
+            Message::StartEngine => {
+                if self.status.is_some() || self.starting_engine {
+                    return Task::none();
+                }
+
+                if self.busy {
+                    self.pending_start_engine = true;
+                    Task::none()
+                } else {
+                    self.execute(Operation::Connect)
+                }
             }
 
             Message::Tick => self.tick(),
@@ -431,6 +455,10 @@ impl App {
             return Task::none();
         }
 
+        if std::mem::take(&mut self.pending_start_engine) && self.status.is_none() {
+            return self.execute(Operation::Connect);
+        }
+
         if let Some(enabled) = self.pending_power.take()
             && self.status.is_some()
         {
@@ -503,6 +531,12 @@ impl App {
     }
 
     fn execute(&mut self, operation: Operation) -> Task<Message> {
+        self.starting_engine = matches!(&operation, Operation::Connect);
+
+        if self.starting_engine {
+            self.error = None;
+        }
+
         self.busy = true;
 
         cosmic::iced::Task::perform(
@@ -522,6 +556,10 @@ impl App {
         let mut device_error = None;
 
         match operation {
+            Operation::Connect => {
+                EngineService::ensure_running(&client)?;
+            }
+
             Operation::Refresh => {}
 
             Operation::Device(id) => {

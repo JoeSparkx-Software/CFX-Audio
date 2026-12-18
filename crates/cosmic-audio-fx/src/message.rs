@@ -13,6 +13,7 @@ pub struct Snapshot {
 #[derive(Debug, Clone)]
 pub enum Message {
     TogglePower,
+    StartEngine,
     OpenSettings,
     CloseSettings,
     SettingsPageSelected(SettingsPage),

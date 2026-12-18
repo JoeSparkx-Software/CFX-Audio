@@ -5,3 +5,6 @@ pub mod models;
 
 pub use client::{AudioClient, AudioError};
 pub use models::*;
+
+pub mod service;
+pub use service::EngineService;

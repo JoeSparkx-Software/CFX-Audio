@@ -22,6 +22,8 @@ const MAX_RESPONSE: usize = 262_144;
 
 #[derive(Debug, Error)]
 pub enum AudioError {
+    #[error("Audio service: {0}")]
+    Service(String),
     #[error("XDG_RUNTIME_DIR is unavailable")]
     RuntimeUnavailable,
 

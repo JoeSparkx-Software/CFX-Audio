@@ -40,7 +40,13 @@ pub fn main_view(app: &App) -> Element<'_, Message> {
     if app.status.is_some() {
         effect_panel = effect_panel.push(effects::view(app));
     } else {
-        effect_panel = effect_panel.push(widget::text::body("Engine disconnected"));
+        if app.starting_engine {
+            effect_panel = effect_panel.push(widget::text::body("Starting audio engine..."));
+        } else {
+            effect_panel = effect_panel
+                .push(widget::text::body("Engine disconnected"))
+                .push(widget::button::standard("Start engine").on_press(Message::StartEngine));
+        }
     }
 
     let main_panels = widget::row::with_capacity(2)

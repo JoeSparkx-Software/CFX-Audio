@@ -8,7 +8,9 @@ use cosmic::prelude::*;
 use cosmic::widget;
 
 pub fn view(app: &App) -> Element<'_, Message> {
-    let connection = if app.error.is_some() {
+    let connection = if app.starting_engine {
+        "Starting audio engine..."
+    } else if app.error.is_some() {
         "Request failed"
     } else if app.status.is_some() {
         "Engine connected"
