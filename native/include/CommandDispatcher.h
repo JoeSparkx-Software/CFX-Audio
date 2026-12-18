@@ -6,6 +6,7 @@
 #include "PresetCatalog.h"
 
 #include <nlohmann/json.hpp>
+#include <functional>
 #include <mutex>
 #include <string>
 
@@ -13,9 +14,14 @@ namespace cosmic_audio_fx {
 
 class CommandDispatcher final {
 public:
+    using DeviceProvider = std::function<nlohmann::json()>;
+    using DeviceSelector = std::function<bool(const std::string&)>;
+
     CommandDispatcher(
         CosmicAudioEngine& engine,
-        const PresetCatalog& presets);
+        const PresetCatalog& presets,
+        DeviceProvider devices = {},
+        DeviceSelector selectDevice = {});
 
     nlohmann::json execute(
         const nlohmann::json& request);
@@ -29,6 +35,8 @@ private:
 
     CosmicAudioEngine& engine_;
     const PresetCatalog& presets_;
+    DeviceProvider devices_;
+    DeviceSelector selectDevice_;
 
     std::mutex mutex_;
     std::string selectedPreset_;

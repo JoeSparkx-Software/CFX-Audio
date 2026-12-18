@@ -9,7 +9,7 @@ use cosmic::prelude::*;
 use cosmic::{Core, executor, iced};
 
 use cosmic_audio_core::{
-    AudioClient, AudioError, AudioStatus, Effect, EqualizerResolution, Preset,
+    AudioClient, AudioError, AudioStatus, DeviceList, Effect, EqualizerResolution, Preset,
 };
 
 use std::collections::BTreeMap;
@@ -23,6 +23,7 @@ enum Operation {
     Refresh,
     Power(bool),
     Preset(String),
+    Device(String),
     Effects(Vec<(Effect, f32)>),
     EqualizerBands {
         count: usize,
@@ -38,6 +39,7 @@ pub struct App {
 
     pub status: Option<AudioStatus>,
     pub presets: Vec<Preset>,
+    pub devices: DeviceList,
     pub effect_values: [f32; 5],
     pub spectrum: SpectrumState,
 
@@ -48,6 +50,7 @@ pub struct App {
     pub settings_page: SettingsPage,
 
     pending_power: Option<bool>,
+    pending_device: Option<String>,
     pending_effects: [Option<f32>; 5],
     pending_eq_gains: BTreeMap<usize, f32>,
     pending_eq_frequencies: BTreeMap<usize, f32>,
@@ -84,6 +87,7 @@ impl cosmic::Application for App {
             core,
             status: None,
             presets: Vec::new(),
+            devices: DeviceList::default(),
             effect_values: [0.0; 5],
             spectrum: SpectrumState::default(),
             busy: false,
@@ -91,6 +95,7 @@ impl cosmic::Application for App {
             settings_open: false,
             settings_page: SettingsPage::General,
             pending_power: None,
+            pending_device: None,
             pending_effects: [None; 5],
             pending_eq_gains: BTreeMap::new(),
             pending_eq_frequencies: BTreeMap::new(),
@@ -115,6 +120,7 @@ impl cosmic::Application for App {
     fn subscription(&self) -> iced::Subscription<Message> {
         let controls = if !self.busy
             && (self.pending_power.is_some()
+                || self.pending_device.is_some()
                 || self.pending_effects.iter().any(Option::is_some)
                 || !self.pending_eq_gains.is_empty()
                 || !self.pending_eq_frequencies.is_empty()
@@ -178,7 +184,8 @@ impl cosmic::Application for App {
 
                         self.status = Some(snapshot.status);
                         self.presets = snapshot.presets;
-                        self.error = None;
+                        self.devices = snapshot.devices;
+                        self.error = snapshot.device_error;
                     }
 
                     Err(error) => {
@@ -186,6 +193,8 @@ impl cosmic::Application for App {
                         self.status = None;
                         self.spectrum.clear();
                         self.presets.clear();
+                        self.devices = DeviceList::default();
+                        self.pending_device = None;
                         self.pending_power = None;
                         self.pending_eq_resolution = None;
                         self.pending_eq_reset = false;
@@ -268,6 +277,20 @@ impl cosmic::Application for App {
                 self.pending_eq_frequencies.clear();
 
                 self.execute(Operation::Preset(name))
+            }
+
+            Message::SelectDevice(id) => {
+                if self.status.is_some()
+                    && self.devices.devices.iter().any(|device| device.id == id)
+                {
+                    self.pending_device = Some(id);
+
+                    if !self.busy {
+                        return self.tick();
+                    }
+                }
+
+                Task::none()
             }
 
             Message::EqualizerRedraw => Task::none(),
@@ -466,6 +489,12 @@ impl App {
             });
         }
 
+        if let Some(id) = self.pending_device.take()
+            && self.status.is_some()
+        {
+            return self.execute(Operation::Device(id));
+        }
+
         if self.last_refresh.elapsed() >= REFRESH_INTERVAL {
             return self.execute(Operation::Refresh);
         }
@@ -490,8 +519,16 @@ impl App {
     fn perform(operation: Operation) -> Result<Snapshot, AudioError> {
         let client = AudioClient::new()?;
 
+        let mut device_error = None;
+
         match operation {
             Operation::Refresh => {}
+
+            Operation::Device(id) => {
+                if let Err(error) = client.set_device(&id) {
+                    device_error = Some(error.to_string());
+                }
+            }
 
             Operation::Power(enabled) => {
                 client.set_power(enabled)?;
@@ -532,9 +569,24 @@ impl App {
             }
         }
 
+        let status = client.status()?;
+        let presets = client.presets()?;
+
+        let devices = match client.devices() {
+            Ok(devices) => devices,
+            Err(error) => {
+                if device_error.is_none() {
+                    device_error = Some(error.to_string());
+                }
+                DeviceList::default()
+            }
+        };
+
         Ok(Snapshot {
-            status: client.status()?,
-            presets: client.presets()?,
+            status,
+            presets,
+            devices,
+            device_error,
         })
     }
 }

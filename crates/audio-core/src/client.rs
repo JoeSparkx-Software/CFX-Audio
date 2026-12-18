@@ -2,7 +2,7 @@
 
 use crate::models::{AudioStatus, CommandResult, Effect, EqualizerResolution, Preset};
 
-use crate::models::Spectrum;
+use crate::models::{DeviceList, Spectrum};
 
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
@@ -92,6 +92,23 @@ impl AudioClient {
         }
 
         Ok(spectrum)
+    }
+
+    pub fn devices(&self) -> Result<DeviceList, AudioError> {
+        let mut list: DeviceList = self.request("device.list", json!({}))?;
+
+        list.devices
+            .sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+
+        Ok(list)
+    }
+
+    pub fn set_device(&self, id: &str) -> Result<(), AudioError> {
+        if id.is_empty() || id == "cosmic_audio_fx" {
+            return Err(AudioError::InvalidSetting("Invalid output device".into()));
+        }
+
+        self.command("device.set", json!({"id": id}))
     }
 
     pub fn presets(&self) -> Result<Vec<Preset>, AudioError> {

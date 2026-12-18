@@ -158,3 +158,16 @@ impl Spectrum {
                 .all(|value| value.is_finite() && (0.0..=1.0).contains(value))
     }
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AudioDevice {
+    pub id: String,
+    pub name: String,
+    pub is_default: bool,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DeviceList {
+    pub selected: Option<String>,
+    pub devices: Vec<AudioDevice>,
+}

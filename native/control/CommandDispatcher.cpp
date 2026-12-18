@@ -160,9 +160,13 @@ std::wstring fromUtf8(const std::string& value)
 
 CommandDispatcher::CommandDispatcher(
     CosmicAudioEngine& engine,
-    const PresetCatalog& presets)
+    const PresetCatalog& presets,
+    DeviceProvider devices,
+    DeviceSelector selectDevice)
     : engine_(engine),
-      presets_(presets)
+      presets_(presets),
+      devices_(std::move(devices)),
+      selectDevice_(std::move(selectDevice))
 {
 }
 
@@ -211,6 +215,34 @@ Json CommandDispatcher::dispatch(
 {
     if (method == "status.get")
         return getStatus();
+
+    if (method == "device.list") {
+        if (!devices_)
+            throw std::runtime_error(
+                "Audio device backend unavailable");
+
+        return devices_();
+    }
+
+    if (method == "device.set") {
+        if (!selectDevice_)
+            throw std::runtime_error(
+                "Audio device backend unavailable");
+
+        const auto id = params.at("id").get<std::string>();
+
+        if (id.empty() || id == "cosmic_audio_fx")
+            throw std::invalid_argument("Invalid output device");
+
+        if (!selectDevice_(id))
+            throw std::runtime_error(
+                "Unable to activate output device: " + id);
+
+        return {
+            {"success", true},
+            {"selected", id}
+        };
+    }
 
     if (method == "power.set") {
         const bool enabled =

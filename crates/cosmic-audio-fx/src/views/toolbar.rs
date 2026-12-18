@@ -50,14 +50,38 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .class(theme::control_style()),
         );
 
-    let output_content = widget::row::with_capacity(2)
-        .align_y(Alignment::Center)
-        .spacing(8)
-        .push(
-            widget::text::body("Output unavailable")
-                .size(12)
-                .width(Length::Fill),
-        );
+    let output_content: Element<'_, Message> = if app.devices.devices.is_empty() {
+        widget::text::body("Output unavailable")
+            .size(12)
+            .width(Length::Fill)
+            .into()
+    } else {
+        let labels: Vec<String> = app
+            .devices
+            .devices
+            .iter()
+            .map(|device| device.name.clone())
+            .collect();
+
+        let ids: Vec<String> = app
+            .devices
+            .devices
+            .iter()
+            .map(|device| device.id.clone())
+            .collect();
+
+        let selected = app
+            .devices
+            .selected
+            .as_ref()
+            .and_then(|id| ids.iter().position(|item| item == id));
+
+        widget::dropdown(labels, selected, move |index| {
+            Message::SelectDevice(ids[index].clone())
+        })
+        .width(Length::Fill)
+        .into()
+    };
 
     let output_column = widget::column::with_capacity(2)
         .spacing(3)

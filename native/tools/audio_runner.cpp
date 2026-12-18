@@ -69,7 +69,64 @@ int main(int argc, char** argv)
         }
 
         cosmic_audio_fx::CommandDispatcher dispatcher(
-            engine, catalog);
+            engine, catalog, [] {
+                auto devices = nlohmann::json::array();
+
+                for (const auto& device : pw::pwListSinks()) {
+                    devices.push_back({
+                        {"id", device.nodeName},
+                        {"name", device.description},
+                        {"is_default", device.isDefault}
+                    });
+                }
+
+                const auto selected = pw::pwGetSelectedOutput();
+
+                return nlohmann::json{
+                    {"selected", selected.empty()
+                        ? nlohmann::json(nullptr)
+                        : nlohmann::json(selected)},
+                    {"devices", devices}
+                };
+            },
+            [](const std::string& id) {
+                const auto previous = pw::pwGetSelectedOutput();
+
+                bool available = false;
+
+                for (const auto& device : pw::pwListSinks()) {
+                    if (device.nodeName == id) {
+                        available = true;
+                        break;
+                    }
+                }
+
+                if (!available)
+                    return false;
+
+                const auto waitReady = [] {
+                    for (int i = 0; i < 15; ++i) {
+                        if (pw::pwConnectedAndSinkReady())
+                            return true;
+
+                        std::this_thread::sleep_for(100ms);
+                    }
+
+                    return false;
+                };
+
+                if (pw::pwSetOutput(id) && waitReady())
+                    return true;
+
+                if (!previous.empty() && previous != id) {
+                    if (!pw::pwSetOutput(previous) || !waitReady()) {
+                        std::cerr
+                            << "Failed to restore previous output\\n";
+                    }
+                }
+
+                return false;
+            });
 
         cosmic_audio_fx::ControlServer server(
             dispatcher);
