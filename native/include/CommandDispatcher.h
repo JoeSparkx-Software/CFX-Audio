@@ -45,6 +45,7 @@ private:
     std::mutex mutex_;
     std::string selectedPreset_;
     bool modified_ = false;
+    bool autoRoute_ = false;
 };
 
 } // namespace cosmic_audio_fx

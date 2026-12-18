@@ -276,7 +276,8 @@ int main(int argc, char** argv)
                     {"selected", selected.empty()
                         ? nlohmann::json(nullptr)
                         : nlohmann::json(selected)},
-                    {"devices", devices}
+                    {"devices", devices},
+                    {"system_output", pw::pwGetDefaultOutput()}
                 };
             },
             [](const std::string& id) {
@@ -361,6 +362,12 @@ int main(int argc, char** argv)
         if (routeOverride.has_value())
             autoRoute = *routeOverride;
 
+        dispatcher.execute({
+            {"id", 1},
+            {"method", "routing.auto.set"},
+            {"params", {{"enabled", autoRoute}}}
+        });
+
         cosmic_audio_fx::ControlServer server(
             dispatcher);
 
@@ -444,10 +451,8 @@ int main(int argc, char** argv)
         if (settingsStore) {
             autosave.emplace(
                 *settingsStore,
-                [&dispatcher, autoRoute] {
+                [&dispatcher] {
                     auto settings = dispatcher.snapshotSettings();
-
-                    settings["auto_route"] = autoRoute;
                     settings["output"] = pw::pwGetSelectedOutput();
 
                     return settings;

@@ -123,11 +123,87 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 )
         }
 
-        SettingsPage::Audio => content
-            .push(widget::text::title3("Audio configuration"))
-            .push(widget::text::body(
-                "Output devices and automatic audio routing.",
-            )),
+        SettingsPage::Audio => {
+            content = content
+                .push(widget::text::title3("Automatic routing"))
+                .push(widget::text::body(
+                    "Use Cosmic Audio FX as the system output when the engine starts.",
+                ));
+
+            let routing_control: Element<'_, Message> = if let Some(status) = &app.status {
+                widget::button::standard(if status.auto_route {
+                    "Enabled"
+                } else {
+                    "Disabled"
+                })
+                .on_press_maybe(
+                    (!app.busy && app.engine_action.is_none())
+                        .then_some(Message::SetAutoRoute(!status.auto_route)),
+                )
+                .into()
+            } else {
+                widget::text::body("Unavailable").into()
+            };
+
+            content = content
+                .push(
+                    widget::row::with_capacity(2)
+                        .align_y(Alignment::Center)
+                        .spacing(12)
+                        .push(widget::text::body("Automatic routing").width(Length::Fill))
+                        .push(routing_control),
+                )
+                .push(widget::text::body(
+                    "Changes take effect when the audio engine restarts.",
+                ));
+
+            let system_output = match app.devices.system_output.as_deref() {
+                Some("cosmic_audio_fx") => "Cosmic Audio FX",
+                Some(id) => app
+                    .devices
+                    .devices
+                    .iter()
+                    .find(|device| device.id == id)
+                    .map(|device| device.name.as_str())
+                    .unwrap_or(id),
+                None => "Unavailable",
+            };
+
+            let physical_output = app
+                .devices
+                .selected
+                .as_deref()
+                .and_then(|id| app.devices.devices.iter().find(|device| device.id == id))
+                .map(|device| device.name.as_str())
+                .unwrap_or("Unavailable");
+
+            content = content
+                .push(widget::text::title3("Output devices"))
+                .push(widget::text::body(format!(
+                    "System output: {system_output}"
+                )))
+                .push(widget::text::body(format!(
+                    "Playback device: {physical_output}"
+                )))
+                .push(
+                    widget::button::standard("Restart audio engine").on_press_maybe(
+                        (app.status.is_some()
+                            && app.engine_action.is_none()
+                            && !app.starting_engine)
+                            .then_some(Message::EngineActionRequested(EngineAction::Restart)),
+                    ),
+                );
+
+            if let Some(error) = &app.error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            if let Some(error) = &app.engine_action_error {
+                content = content.push(widget::text::body(error.as_str()));
+            }
+
+            content
+        }
 
         SettingsPage::Equalizer => {
             if let Some(status) = &app.status {

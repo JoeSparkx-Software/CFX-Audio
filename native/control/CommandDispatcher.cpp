@@ -244,6 +244,21 @@ Json CommandDispatcher::dispatch(
         };
     }
 
+    if (method == "routing.auto.set") {
+        const auto& enabled = params.at("enabled");
+
+        if (!enabled.is_boolean())
+            throw std::invalid_argument(
+                "Automatic routing must be boolean");
+
+        autoRoute_ = enabled.get<bool>();
+
+        return {
+            {"success", true},
+            {"auto_route", autoRoute_}
+        };
+    }
+
     if (method == "power.set") {
         const bool enabled =
             params.at("enabled").get<bool>();
@@ -575,6 +590,9 @@ void CommandDispatcher::applySettings(const Json& settings)
     const bool modified =
         settings.at("modified").get<bool>();
 
+    const bool autoRoute =
+        settings.value("auto_route", false);
+
     const auto& preset =
         settings.at("preset");
 
@@ -681,6 +699,7 @@ void CommandDispatcher::applySettings(const Json& settings)
     });
 
     modified_ = modified;
+    autoRoute_ = autoRoute;
 
     engine_.setEnabled(power);
 }
@@ -710,6 +729,7 @@ Json CommandDispatcher::getStatus()
 
     return {
         {"running", true},
+        {"auto_route", autoRoute_},
         {"power", engine_.isEnabled()},
         {"muted", engine_.isMuted()},
         {"preset", selectedPreset_.empty()

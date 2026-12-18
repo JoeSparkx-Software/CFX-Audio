@@ -19,6 +19,7 @@ pub enum EngineAction {
 #[derive(Debug, Clone)]
 pub enum Message {
     TogglePower,
+    SetAutoRoute(bool),
     StartEngine,
     EngineActionRequested(EngineAction),
     EngineActionFinished(EngineAction, Result<(), String>),

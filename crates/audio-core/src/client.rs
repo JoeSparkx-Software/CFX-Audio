@@ -117,6 +117,10 @@ impl AudioClient {
         self.request("preset.list", json!({}))
     }
 
+    pub fn set_auto_route(&self, enabled: bool) -> Result<(), AudioError> {
+        self.command("routing.auto.set", json!({"enabled": enabled}))
+    }
+
     pub fn set_power(&self, enabled: bool) -> Result<(), AudioError> {
         self.command(
             "power.set",

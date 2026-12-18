@@ -118,6 +118,8 @@ impl EqualizerResolution {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AudioStatus {
+    #[serde(default)]
+    pub auto_route: bool,
     pub running: bool,
     pub power: bool,
     pub muted: bool,
@@ -168,6 +170,8 @@ pub struct AudioDevice {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeviceList {
+    #[serde(default)]
+    pub system_output: Option<String>,
     pub selected: Option<String>,
     pub devices: Vec<AudioDevice>,
 }

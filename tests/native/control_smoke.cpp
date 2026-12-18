@@ -178,7 +178,31 @@ int main(int argc, char** argv)
           "Power disabled");
 
 
+
+    response = call("routing.auto.set", {
+        {"enabled", true}
+    });
+
+    check(response.contains("result") &&
+              response["result"]["success"] == true,
+          "Automatic routing preference accepted");
+
+    check(dispatcher.snapshotSettings()["auto_route"] == true,
+          "Automatic routing preference included in snapshot");
+
+    response = call("routing.auto.set", {
+        {"enabled", "invalid"}
+    });
+
+    check(response.contains("error"),
+          "Invalid routing preference rejected");
+
+    check(dispatcher.snapshotSettings()["auto_route"] == true,
+          "Invalid routing update preserves preference");
+
     const auto saved = dispatcher.snapshotSettings();
+
+    call("routing.auto.set", {{"enabled", false}});
 
     call("power.set", {{"enabled", true}});
     call("effects.set", {
@@ -189,6 +213,10 @@ int main(int argc, char** argv)
     dispatcher.restoreSettings(saved);
 
     const auto restored = dispatcher.snapshotSettings();
+
+    check(restored["auto_route"] == saved["auto_route"],
+          "Automatic routing preference restored");
+
 
     check(restored["power"] == saved["power"],
           "Saved power state restored");
