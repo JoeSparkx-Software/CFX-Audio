@@ -66,7 +66,7 @@ impl AudioClient {
 
         Ok(Self::with_socket(
             PathBuf::from(runtime)
-                .join("cosmic-audio-fx")
+                .join("cfx-audio")
                 .join("control.sock"),
         ))
     }
@@ -106,7 +106,7 @@ impl AudioClient {
     }
 
     pub fn set_device(&self, id: &str) -> Result<(), AudioError> {
-        if id.is_empty() || id == "cosmic_audio_fx" {
+        if id.is_empty() || id == "cfx_audio" {
             return Err(AudioError::InvalidSetting("Invalid output device".into()));
         }
 

@@ -54,7 +54,7 @@ void saveLocked() {
 std::string configDir() {
   const char* xdg = std::getenv("XDG_CONFIG_HOME");
   std::string base = (xdg && *xdg) ? xdg : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.config";
-  return base + "/cosmic-audio-fx";
+  return base + "/cfx-audio";
 }
 std::string registryPath() { return configDir() + "/linux_registry.ini"; }
 
@@ -90,7 +90,7 @@ bool regWriteDword(const std::wstring& subkey, const std::wstring& value, uint32
 
 std::wstring readDfxGuid() {
   std::wstring v; if (regReadString(L"devices", L"dfx_guid", v) && !v.empty()) return v;
-  return L"cosmic_audio_fx";
+  return L"cfx_audio";
 }
 uint32_t readDefaultBufferSizeMs() {
   uint32_t v = 0; if (regReadDword(L"devices", L"default_buffer_size", v) && v) return v;

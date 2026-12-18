@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use cosmic_audio_core::Spectrum;
+use cfx_audio_core::Spectrum;
 
 use std::time::{Duration, Instant};
 

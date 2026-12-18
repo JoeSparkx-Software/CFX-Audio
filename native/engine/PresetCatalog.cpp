@@ -7,7 +7,7 @@
 #include <system_error>
 #include <utility>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 bool PresetCatalog::scan(
     CosmicAudioEngine& engine,
@@ -98,4 +98,4 @@ const PresetEntry* PresetCatalog::find(
         : &(*result);
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

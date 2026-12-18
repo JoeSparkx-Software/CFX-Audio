@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class CosmicAudioEngine;
 
@@ -32,4 +32,4 @@ private:
     std::vector<PresetEntry> entries_;
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

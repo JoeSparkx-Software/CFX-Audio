@@ -4,7 +4,7 @@ use crate::appearance::{Appearance, Motion};
 use crate::update_preferences::{CheckOutcome, UpdatePreferences};
 use crate::updates::UpdateChannel;
 
-use cosmic_audio_core::{AudioStatus, DeviceList, Effect, Preset, Spectrum};
+use cfx_audio_core::{AudioStatus, DeviceList, Effect, Preset, Spectrum};
 
 #[derive(Debug, Clone)]
 pub struct Snapshot {

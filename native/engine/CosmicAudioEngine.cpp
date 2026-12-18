@@ -9,7 +9,7 @@
 #include <stdexcept>
 #include <type_traits>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 namespace {
 
@@ -387,4 +387,4 @@ bool CosmicAudioEngine::process(
     return true;
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

@@ -13,7 +13,7 @@ fi
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 STAGE="$(realpath -e -- "$1")"
 VERSION="$2"
-PACKAGE="cosmic-audio-fx"
+PACKAGE="cfx-audio"
 ARCH="$(dpkg --print-architecture)"
 
 : "${DEB_MAINTAINER:?Set DEB_MAINTAINER to a name and email address}"
@@ -21,9 +21,9 @@ ARCH="$(dpkg --print-architecture)"
 dpkg --validate-version "$VERSION"
 
 for binary in \
-    usr/bin/cosmic-audio-fx \
-    usr/bin/cosmic-audio-fx-cli \
-    usr/libexec/cosmic-audio-fx/cafx_audio_runner
+    usr/bin/cfx-audio \
+    usr/bin/cfx-audio-cli \
+    usr/libexec/cfx-audio/cafx_audio_runner
 do
     if [[ ! -x "$STAGE/$binary" ]]; then
         echo "Missing binary: $binary" >&2
@@ -55,9 +55,9 @@ SHLIBS="$(
     cd "$WORK"
 
     dpkg-shlibdeps -O \
-        -e"$PKG/usr/bin/cosmic-audio-fx" \
-        -e"$PKG/usr/bin/cosmic-audio-fx-cli" \
-        -e"$PKG/usr/libexec/cosmic-audio-fx/cafx_audio_runner" |
+        -e"$PKG/usr/bin/cfx-audio" \
+        -e"$PKG/usr/bin/cfx-audio-cli" \
+        -e"$PKG/usr/libexec/cfx-audio/cafx_audio_runner" |
         sed -n 's/^shlibs:Depends=//p'
 )"
 
@@ -82,11 +82,12 @@ Priority: optional
 Architecture: $ARCH
 Maintainer: $DEB_MAINTAINER
 Installed-Size: $SIZE
+Conflicts: cosmic-audio-fx
 Depends: $SHLIBS, pipewire, wireplumber, systemd, init-system-helpers (>= 1.66), libwayland-client0, libwayland-cursor0, fontconfig
 Recommends: pipewire-pulse, libvulkan1, libegl1, libgl1, xdg-desktop-portal
-Homepage: https://github.com/JoeSparkx-Software/Cosmic-Audio-FX
+Homepage: https://github.com/JoeSparkx-Software/CFX-Audio
 Description: System-wide audio enhancement for Linux
- Cosmic Audio FX provides real-time audio enhancement,
+ CFX Audio provides real-time audio enhancement,
  equalisation, audio presets and system-wide PipeWire
  integration through a native graphical application.
  .

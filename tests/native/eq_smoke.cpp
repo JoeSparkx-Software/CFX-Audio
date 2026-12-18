@@ -8,7 +8,7 @@
 #include <iostream>
 #include <limits>
 
-using namespace cosmic_audio_fx;
+using namespace cfx_audio;
 
 int main(int argc, char** argv)
 {

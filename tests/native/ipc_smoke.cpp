@@ -18,7 +18,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-using namespace cosmic_audio_fx;
+using namespace cfx_audio;
 using Json = nlohmann::json;
 
 namespace {

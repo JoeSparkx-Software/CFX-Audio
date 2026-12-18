@@ -5,7 +5,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 namespace {
 
@@ -232,4 +232,4 @@ SpectrumAnalyzer::Bands SpectrumAnalyzer::analyze(
     return result;
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

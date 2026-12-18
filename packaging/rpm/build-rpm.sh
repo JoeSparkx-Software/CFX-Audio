@@ -16,9 +16,9 @@ VERSION="$2"
 RELEASE="$3"
 
 for binary in \
-    usr/bin/cosmic-audio-fx \
-    usr/bin/cosmic-audio-fx-cli \
-    usr/libexec/cosmic-audio-fx/cafx_audio_runner
+    usr/bin/cfx-audio \
+    usr/bin/cfx-audio-cli \
+    usr/libexec/cfx-audio/cafx_audio_runner
 do
     if [[ ! -x "$STAGE/$binary" ]]; then
         echo "Missing binary: $binary" >&2
@@ -36,7 +36,7 @@ rpmbuild -bb \
     --define "cafx_stage $STAGE" \
     --define "cafx_version $VERSION" \
     --define "cafx_release $RELEASE" \
-    "$ROOT/packaging/rpm/cosmic-audio-fx.spec"
+    "$ROOT/packaging/rpm/cfx-audio.spec"
 
 mkdir -p "$ROOT/dist"
 

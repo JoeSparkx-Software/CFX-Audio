@@ -15,7 +15,7 @@ export GNUPGHOME="$HOME/.local/share/cafx-signing/gnupg"
 export GPG_TTY="$(tty)"
 
 FPR="696831E29CEB5954E4B8F6149B48062B6BD91772"
-KEY="$ROOT/packaging/keys/RPM-GPG-KEY-CosmicAudioFX.asc"
+KEY="$ROOT/packaging/keys/RPM-GPG-KEY-CFXAudio.asc"
 
 DEB_DIR="$(realpath -e -- "$1")"
 RPM_DIR="$(realpath -e -- "$2")"
@@ -62,7 +62,7 @@ rpmsign --addsign \
 echo "=== GENERATING RELEASE CHECKSUMS ==="
 
 sha256sum *.deb *.rpm \
-    RPM-GPG-KEY-CosmicAudioFX.asc > SHA256SUMS
+    RPM-GPG-KEY-CFXAudio.asc > SHA256SUMS
 
 echo "=== SIGNING CHECKSUMS ==="
 

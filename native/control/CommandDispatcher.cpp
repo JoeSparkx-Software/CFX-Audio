@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 using Json = nlohmann::json;
 using Effect = CosmicAudioEngine::Effect;
@@ -245,7 +245,7 @@ Json CommandDispatcher::dispatch(
 
         const auto id = params.at("id").get<std::string>();
 
-        if (id.empty() || id == "cosmic_audio_fx")
+        if (id.empty() || id == "cfx_audio")
             throw std::invalid_argument("Invalid output device");
 
         if (!selectDevice_(id))
@@ -881,4 +881,4 @@ Json CommandDispatcher::getStatus()
     };
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

@@ -12,7 +12,7 @@ use cosmic::widget::{container, slider};
 use std::rc::Rc;
 use std::sync::Arc;
 
-// Cosmic Audio FX design tokens.
+// CFX Audio design tokens.
 
 pub const BACKGROUND: Color = Color::from_rgb(14.0 / 255.0, 19.0 / 255.0, 28.0 / 255.0);
 
@@ -51,7 +51,7 @@ pub fn application_theme() -> Theme {
         .corner_radii(Roundness::SlightlyRound.into())
         .build();
 
-    theme.name = "Cosmic Audio FX".into();
+    theme.name = "CFX Audio".into();
 
     Theme::custom(Arc::new(theme))
 }

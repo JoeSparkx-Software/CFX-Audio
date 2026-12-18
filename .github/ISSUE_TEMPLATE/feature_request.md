@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement to Cosmic Audio FX
+about: Suggest an improvement to CFX Audio
 title: ''
 labels: enhancement
 assignees: ''

@@ -699,6 +699,29 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527"
 
 [[package]]
+name = "cfx-audio"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "cfx-audio-core",
+ "libcosmic",
+ "reqwest",
+ "semver",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cfx-audio-core"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "chacha20"
 version = "0.10.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -895,29 +918,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77745e017f5edba1a9c1d854f6f3a52dac8a12dd5af5d2f54aecf61e43d80d30"
 dependencies = [
  "libm",
-]
-
-[[package]]
-name = "cosmic-audio-core"
-version = "0.1.0-alpha.1"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "cosmic-audio-fx"
-version = "0.1.0-alpha.1"
-dependencies = [
- "cosmic-audio-core",
- "libcosmic",
- "reqwest",
- "semver",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
 ]
 
 [[package]]

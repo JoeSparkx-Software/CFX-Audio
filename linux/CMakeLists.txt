@@ -1,7 +1,7 @@
 # Linux port — CMake build system for FxSound
 # Windows .jucer/.vcxproj/.sln are untouched. This file is Linux-only.
 cmake_minimum_required(VERSION 3.24)
-project(CosmicAudioFXNative VERSION 0.1.0 LANGUAGES C CXX)
+project(CFXAudioNative VERSION 0.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -89,7 +89,7 @@ endif()
 target_compile_options(AudioPassthruCore PRIVATE -Wall -Wextra)
 target_compile_options(DfxDsp PRIVATE -Wall -Wextra)
 
-# Cosmic Audio FX native DSP smoke test
+# CFX Audio native DSP smoke test
 add_executable(cafx_dsp_smoke
     ${REPO_ROOT}/tests/native/dsp_smoke.cpp
 )
@@ -111,7 +111,7 @@ set_tests_properties(dsp_smoke PROPERTIES
     TIMEOUT 30
 )
 
-# Cosmic Audio FX native engine
+# CFX Audio native engine
 add_library(CosmicAudioEngine STATIC
     ${REPO_ROOT}/native/engine/CosmicAudioEngine.cpp
     ${REPO_ROOT}/native/engine/PresetCatalog.cpp
@@ -130,7 +130,7 @@ target_compile_options(CosmicAudioEngine PRIVATE
     -Wall -Wextra -Werror
 )
 
-# Cosmic Audio FX engine integration test
+# CFX Audio engine integration test
 add_executable(cafx_engine_smoke
     ${REPO_ROOT}/tests/native/engine_smoke.cpp
 )
@@ -167,7 +167,7 @@ target_compile_options(cafx_pw_diagnostic PRIVATE
     -Wall -Wextra -Werror
 )
 
-# Cosmic Audio FX live audio runner
+# CFX Audio live audio runner
 add_executable(cafx_audio_runner
     ${REPO_ROOT}/native/tools/audio_runner.cpp
 )
@@ -297,15 +297,15 @@ set_tests_properties(ipc_smoke PROPERTIES
 )
 
 # Lightweight command-line client
-add_executable(cosmic-audio-fx
+add_executable(cfx-audio
     ${REPO_ROOT}/native/tools/cafx_cli.cpp
 )
 
-target_link_libraries(cosmic-audio-fx PRIVATE
+target_link_libraries(cfx-audio PRIVATE
     nlohmann_json::nlohmann_json
 )
 
-target_compile_options(cosmic-audio-fx PRIVATE
+target_compile_options(cfx-audio PRIVATE
     -Wall -Wextra -Werror
 )
 
@@ -316,7 +316,7 @@ add_test(
         ${REPO_ROOT}/tests/native/run_ipc_test.sh
         bash
         ${REPO_ROOT}/tests/native/cli_smoke.sh
-        $<TARGET_FILE:cosmic-audio-fx>
+        $<TARGET_FILE:cfx-audio>
 )
 
 set_tests_properties(cli_smoke PROPERTIES
@@ -422,22 +422,22 @@ set_tests_properties(settings_smoke PROPERTIES
 )
 
 
-# Cosmic Audio FX native installation
+# CFX Audio native installation
 include(GNUInstallDirs)
 
 install(TARGETS cafx_audio_runner
     RUNTIME DESTINATION
-        "${CMAKE_INSTALL_LIBEXECDIR}/cosmic-audio-fx"
+        "${CMAKE_INSTALL_LIBEXECDIR}/cfx-audio"
 )
 
-install(PROGRAMS $<TARGET_FILE:cosmic-audio-fx>
+install(PROGRAMS $<TARGET_FILE:cfx-audio>
     DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    RENAME cosmic-audio-fx-cli
+    RENAME cfx-audio-cli
 )
 
 install(DIRECTORY "${REPO_ROOT}/assets/presets/factory/"
     DESTINATION
-        "${CMAKE_INSTALL_DATADIR}/cosmic-audio-fx/presets/factory"
+        "${CMAKE_INSTALL_DATADIR}/cfx-audio/presets/factory"
     FILES_MATCHING
         PATTERN "*.fac"
         PATTERN "*.usr"

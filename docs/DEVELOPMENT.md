@@ -1,4 +1,4 @@
-# Cosmic Audio FX development
+# CFX Audio development
 
 ## Requirements
 
@@ -35,7 +35,7 @@ Run the native tests:
 
 Launch the graphical interface:
 
-    cargo run -p cosmic-audio-fx
+    cargo run -p cfx-audio
 
 The GUI connects to an existing engine or attempts to start its
 configured user service.
@@ -45,13 +45,13 @@ configured user service.
 If the background service is already running, stop it before
 launching a manual engine instance:
 
-    systemctl --user stop cosmic-audio-fx.service
+    systemctl --user stop cfx-audio.service
 
 Start the engine:
 
     ./build-native/cafx_audio_runner --manual-route
 
-Select Cosmic Audio FX in the system audio settings when ready
+Select CFX Audio in the system audio settings when ready
 to test processing.
 
 Press Ctrl+C to stop the manually launched engine.
@@ -63,14 +63,14 @@ automatic routing preference.
 
 After installing the development service, it can be managed with:
 
-    systemctl --user start cosmic-audio-fx.service
-    systemctl --user stop cosmic-audio-fx.service
-    systemctl --user restart cosmic-audio-fx.service
-    systemctl --user status cosmic-audio-fx.service
+    systemctl --user start cfx-audio.service
+    systemctl --user stop cfx-audio.service
+    systemctl --user restart cfx-audio.service
+    systemctl --user status cfx-audio.service
 
 Inspect logs:
 
-    journalctl --user -u cosmic-audio-fx.service -f
+    journalctl --user -u cfx-audio.service -f
 
 ## Project structure
 
@@ -81,7 +81,7 @@ Inspect logs:
 | linux | Linux audio backend and native build system |
 | native | CFX engine, IPC, tools and control implementation |
 | crates/audio-core | Rust engine client and shared models |
-| crates/cosmic-audio-fx | Graphical interface |
+| crates/cfx-audio | Graphical interface |
 | tests/native | Native automated tests |
 | packaging | Packaging and service definitions |
 | assets | Presets, icons and branding |
@@ -92,7 +92,7 @@ Inspect logs:
 Unless XDG_CONFIG_HOME is overridden, configuration files are
 stored beneath:
 
-    ~/.config/cosmic-audio-fx/
+    ~/.config/cfx-audio/
 
 Files include:
 

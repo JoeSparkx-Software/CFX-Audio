@@ -17,7 +17,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 namespace {
 
@@ -66,7 +66,7 @@ std::filesystem::path ControlServer::socketPath()
             "XDG_RUNTIME_DIR is unavailable");
 
     return std::filesystem::path(runtime)
-        / "cosmic-audio-fx"
+        / "cfx-audio"
         / "control.sock";
 }
 
@@ -328,4 +328,4 @@ void ControlServer::handleClient(int client)
     }
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

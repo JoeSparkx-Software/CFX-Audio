@@ -53,8 +53,8 @@ the __linux__ body.
 namespace fxsound_linux {
 namespace {
 
-constexpr const char* kFxNodeName = "cosmic_audio_fx";
-constexpr const char* kFxDescription = "Cosmic Audio FX";
+constexpr const char* kFxNodeName = "cfx_audio";
+constexpr const char* kFxDescription = "CFX Audio";
 constexpr size_t kMaxQ = 8192, kCh = 2;
 
 bool g_verbose = false;
@@ -170,7 +170,7 @@ std::string stateFilePath() {
   const char* xdg = std::getenv("XDG_STATE_HOME");
   std::string base = (xdg && *xdg) ? std::string(xdg)
                                    : std::string(std::getenv("HOME") ? std::getenv("HOME") : "/tmp") + "/.local/state";
-  return base + "/cosmic-audio-fx/previous_sink";
+  return base + "/cfx-audio/previous_sink";
 }
 
 std::string readPrevSinkFile() {
@@ -718,13 +718,13 @@ bool makeStreams() {
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_STREAM_CAPTURE_SINK, "true",
       PW_KEY_TARGET_OBJECT, kFxNodeName,
-      PW_KEY_NODE_NAME, "cosmic_audio_fx_capture",
+      PW_KEY_NODE_NAME, "cfx_audio_capture",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
   g.capStream = pw_stream_new(
-      g.core, "cosmic-audio-fx-capture", cp);
+      g.core, "cfx-audio-capture", cp);
 
   if (g.capStream) {
     g.capListener = {};
@@ -737,13 +737,13 @@ bool makeStreams() {
       PW_KEY_MEDIA_CATEGORY, "Playback",
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_TARGET_OBJECT, g.realNodeName.c_str(),
-      PW_KEY_NODE_NAME, "cosmic_audio_fx_playback",
+      PW_KEY_NODE_NAME, "cfx_audio_playback",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
   g.playStream = pw_stream_new(
-      g.core, "cosmic-audio-fx-playback", pp);
+      g.core, "cfx-audio-playback", pp);
 
   if (g.playStream) {
     g.playListener = {};
@@ -783,13 +783,13 @@ bool makePlaybackStream() {
       PW_KEY_MEDIA_CATEGORY, "Playback",
       PW_KEY_MEDIA_ROLE, "Music",
       PW_KEY_TARGET_OBJECT, g.realNodeName.c_str(),
-      PW_KEY_NODE_NAME, "cosmic_audio_fx_playback",
+      PW_KEY_NODE_NAME, "cfx_audio_playback",
       PW_KEY_NODE_LATENCY, "1024/48000",
       PW_KEY_NODE_DONT_RECONNECT, "true",
       "node.dont-fallback", "true",
       nullptr);
   g.playStream = pw_stream_new(
-      g.core, "cosmic-audio-fx-playback", pp);
+      g.core, "cfx-audio-playback", pp);
 
   if (g.playStream) {
     g.playListener = {};
@@ -954,7 +954,7 @@ static bool initialisePipeWire(
   g_capRing.assign(kMaxQ * kCh, 0.0f);
   g_playRing.assign(kMaxQ * kCh, 0.0f);
 
-  g.loop = pw_thread_loop_new("cosmic-audio-fx-pw", nullptr);
+  g.loop = pw_thread_loop_new("cfx-audio-pw", nullptr);
   if (!g.loop) return false;
   if (pw_thread_loop_start(g.loop) != 0) return false;
   g.loopStarted = true;

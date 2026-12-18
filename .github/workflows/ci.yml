@@ -1,4 +1,4 @@
-name: Cosmic Audio FX CI
+name: CFX Audio CI
 
 on:
   push:
@@ -113,7 +113,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (
         github.event_name == 'workflow_dispatch' ||
-        github.ref == 'refs/heads/feature/linux-engine-integration' ||
+        github.ref == 'refs/heads/develop' ||
         startsWith(github.ref, 'refs/heads/release/')
       )
     runs-on: ubuntu-24.04
@@ -163,7 +163,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cosmic-audio-fx/presets/factory
+            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cfx-audio/presets/factory
 
           cmake --build build-package-native --parallel 2
 
@@ -172,7 +172,7 @@ jobs:
             --no-tests=error
 
       - name: Build graphical application
-        run: cargo build --release --locked -p cosmic-audio-fx
+        run: cargo build --release --locked -p cfx-audio
 
       - name: Stage application
         run: |
@@ -210,7 +210,7 @@ jobs:
       - name: Upload Debian package
         uses: actions/upload-artifact@v7
         with:
-          name: cosmic-audio-fx-debian-amd64
+          name: cfx-audio-debian-amd64
           path: |
             dist/*.deb
             dist/SHA256SUMS
@@ -224,7 +224,7 @@ jobs:
       github.event_name != 'pull_request' &&
       (
         github.event_name == 'workflow_dispatch' ||
-        github.ref == 'refs/heads/feature/linux-engine-integration' ||
+        github.ref == 'refs/heads/develop' ||
         startsWith(github.ref, 'refs/heads/release/')
       )
     runs-on: ubuntu-24.04
@@ -295,7 +295,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_INSTALL_PREFIX=/usr \
             -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cosmic-audio-fx/presets/factory
+            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cfx-audio/presets/factory
 
           cmake --build build-package-native --parallel 2
 
@@ -304,7 +304,7 @@ jobs:
             --no-tests=error
 
       - name: Build graphical application
-        run: cargo build --release --locked -p cosmic-audio-fx
+        run: cargo build --release --locked -p cfx-audio
 
       - name: Stage application
         run: |
@@ -346,7 +346,7 @@ jobs:
       - name: Upload RPM package
         uses: actions/upload-artifact@v7
         with:
-          name: cosmic-audio-fx-rpm-x86_64
+          name: cfx-audio-rpm-x86_64
           path: |
             dist/*.rpm
             dist/SHA256SUMS

@@ -155,7 +155,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         ))
         .icon_size(20)
         .name("Software update available")
-        .tooltip("A newer Cosmic Audio FX release is available")
+        .tooltip("A newer CFX Audio release is available")
         .on_press(Message::OpenUpdates);
 
         toolbar = toolbar.push(widget::container(update).class(theme::power_style(true)));

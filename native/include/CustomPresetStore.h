@@ -10,7 +10,7 @@
 #include <string>
 #include <utility>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class CustomPresetStore final {
 public:
@@ -189,4 +189,4 @@ private:
     Json presets_ = Json::object();
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

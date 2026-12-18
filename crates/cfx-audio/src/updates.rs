@@ -12,9 +12,9 @@ use std::{
 
 pub const INSTALLED_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const API_URL: &str = "https://api.github.com/repos/JoeSparkx-Software/Cosmic-Audio-FX/releases";
+const API_URL: &str = "https://api.github.com/repos/JoeSparkx-Software/CFX-Audio/releases";
 
-const RELEASES_URL: &str = "https://github.com/JoeSparkx-Software/Cosmic-Audio-FX/releases";
+const RELEASES_URL: &str = "https://github.com/JoeSparkx-Software/CFX-Audio/releases";
 
 const MAX_RESPONSE: u64 = 4 * 1024 * 1024;
 const PAGE_SIZE: usize = 30;
@@ -80,7 +80,7 @@ pub fn check(channel: UpdateChannel) -> Result<UpdateReport, String> {
     let installed = Version::parse(INSTALLED_VERSION).map_err(|error| error.to_string())?;
 
     let client = reqwest::blocking::Client::builder()
-        .user_agent(concat!("Cosmic-Audio-FX/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("CFX-Audio/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
         .redirect(reqwest::redirect::Policy::none())

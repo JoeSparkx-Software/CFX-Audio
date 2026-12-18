@@ -14,9 +14,9 @@ pub enum ProjectLink {
 impl ProjectLink {
     pub fn url(self) -> &'static str {
         match self {
-            Self::Repository => "https://github.com/JoeSparkx-Software/Cosmic-Audio-FX",
+            Self::Repository => "https://github.com/JoeSparkx-Software/CFX-Audio",
 
-            Self::Issues => "https://github.com/JoeSparkx-Software/Cosmic-Audio-FX/issues",
+            Self::Issues => "https://github.com/JoeSparkx-Software/CFX-Audio/issues",
 
             Self::KoFi => "https://ko-fi.com/joesparkx",
 

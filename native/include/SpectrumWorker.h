@@ -9,7 +9,7 @@
 #include <mutex>
 #include <thread>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class SpectrumWorker final {
 public:
@@ -61,4 +61,4 @@ private:
     std::thread worker_;
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

@@ -8,7 +8,7 @@
 #include <limits>
 #include <stdexcept>
 
-using cosmic_audio_fx::SpectrumAnalyzer;
+using cfx_audio::SpectrumAnalyzer;
 
 namespace {
 

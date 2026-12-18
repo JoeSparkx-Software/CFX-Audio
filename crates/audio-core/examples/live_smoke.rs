@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use cosmic_audio_core::{AudioClient, AudioError, Effect, EqualizerResolution};
+use cfx_audio_core::{AudioClient, AudioError, Effect, EqualizerResolution};
 
 fn near(actual: f32, expected: f32) -> bool {
     (actual - expected).abs() < 0.15
@@ -9,7 +9,7 @@ fn near(actual: f32, expected: f32) -> bool {
 fn run() -> Result<(), AudioError> {
     let client = AudioClient::new()?;
 
-    println!("Cosmic Audio FX — Rust live integration test\n");
+    println!("CFX Audio — Rust live integration test\n");
 
     client.set_power(true)?;
     assert!(client.status()?.power);

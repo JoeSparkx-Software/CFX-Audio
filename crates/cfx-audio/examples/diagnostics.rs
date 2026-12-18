@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-use cosmic_audio_core::{AudioClient, AudioError, Effect};
+use cfx_audio_core::{AudioClient, AudioError, Effect};
 
 fn run() -> Result<(), AudioError> {
     let client = AudioClient::new()?;
 
-    println!("Cosmic Audio FX {}", env!("CARGO_PKG_VERSION"));
+    println!("CFX Audio {}", env!("CARGO_PKG_VERSION"));
     println!("Rust application prototype");
     println!();
 
@@ -48,7 +48,7 @@ fn main() -> std::process::ExitCode {
     match run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("Cosmic Audio FX: {error}");
+            eprintln!("CFX Audio: {error}");
             std::process::ExitCode::FAILURE
         }
     }

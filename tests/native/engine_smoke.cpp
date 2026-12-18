@@ -10,7 +10,7 @@
 #include <limits>
 #include <vector>
 
-using cosmic_audio_fx::CosmicAudioEngine;
+using cfx_audio::CosmicAudioEngine;
 
 namespace {
 

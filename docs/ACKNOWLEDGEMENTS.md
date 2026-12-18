@@ -1,10 +1,10 @@
 # Acknowledgements
 
-Cosmic Audio FX is developed by JoeSparkx Software.
+CFX Audio is developed by JoeSparkx Software.
 
 ## FxSound
 
-Cosmic Audio FX builds upon the open-source FxSound DSP engine.
+CFX Audio builds upon the open-source FxSound DSP engine.
 
 We acknowledge the original FxSound developers, their contributors,
 and the work that made the audio processing technology available
@@ -18,7 +18,7 @@ relevant source files.
 
 ## Linux technologies
 
-Cosmic Audio FX also relies on the following open-source projects
+CFX Audio also relies on the following open-source projects
 and their supporting dependencies:
 
 - PipeWire
@@ -41,12 +41,12 @@ Ko-fi branding remains the property of its respective owner.
 
 [![Support me on Ko-fi](../assets/branding/kofi/support_me_on_kofi_blue.png)](https://ko-fi.com/joesparkx)
 
-Donations are entirely optional. Cosmic Audio FX does not require
+Donations are entirely optional. CFX Audio does not require
 payment to access its audio enhancement functionality.
 
 ## Community Linux integration
 
-Cosmic Audio FX also acknowledges the community work
+CFX Audio also acknowledges the community work
 undertaken to bring FxSound to Linux.
 
 Relevant upstream development includes:
@@ -57,7 +57,7 @@ Relevant upstream development includes:
 This work provided a foundation for Linux compatibility
 and PipeWire integration.
 
-Cosmic Audio FX has subsequently developed its own application
+CFX Audio has subsequently developed its own application
 architecture, Rust/libcosmic interface, background engine
 management, control protocol, settings, branding and
 desktop integration.

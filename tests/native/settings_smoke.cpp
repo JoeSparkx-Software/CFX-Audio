@@ -9,7 +9,7 @@
 #include <iostream>
 #include <stdexcept>
 
-using cosmic_audio_fx::SettingsStore;
+using cfx_audio::SettingsStore;
 using Json = nlohmann::json;
 
 int main()
@@ -115,7 +115,7 @@ int main()
           "Recovery by writing valid settings");
 
 
-    using cosmic_audio_fx::CustomPresetStore;
+    using cfx_audio::CustomPresetStore;
 
     const auto presetPath =
         cleanup.path / "presets.json";

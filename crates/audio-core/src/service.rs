@@ -12,7 +12,7 @@ use std::{
 pub struct EngineService;
 
 impl EngineService {
-    pub const UNIT: &'static str = "cosmic-audio-fx.service";
+    pub const UNIT: &'static str = "cfx-audio.service";
 
     pub fn start() -> Result<(), AudioError> {
         let output = Command::new("systemctl")

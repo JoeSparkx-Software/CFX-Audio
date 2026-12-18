@@ -6,7 +6,7 @@
 #include <optional>
 #include <nlohmann/json.hpp>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class SettingsStore final {
 public:
@@ -26,4 +26,4 @@ private:
     std::filesystem::path path_;
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

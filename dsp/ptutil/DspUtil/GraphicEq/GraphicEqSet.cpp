@@ -413,7 +413,7 @@ int PT_DECLSPEC GraphicEqReSetAllBandFreqs(PT_HANDLE *hp_GraphicEq, realtype r_m
 		//cast_handle->min_band_freq = 25;
 		//cast_handle->num_bands = 15;
 		// ---------------------------------------------- 20 Bands
-        // Cosmic Audio FX: logarithmic spacing from 20Hz to 16000Hz.
+        // CFX Audio: logarithmic spacing from 20Hz to 16000Hz.
         // ---------------------------------------------- ISO 31 Bands (Q = 4.33336544)
 		// 20, 25, 31.5 40, 50, 63, 80, 100, 125, 160, 
 		// 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600,
@@ -463,7 +463,7 @@ int PT_DECLSPEC GraphicEqReSetAllBandFreqs(PT_HANDLE *hp_GraphicEq, realtype r_m
 		}
 		else if (cast_handle->num_bands == 20)
         {
-            // Cosmic Audio FX: uniform logarithmic spacing.
+            // CFX Audio: uniform logarithmic spacing.
             cast_handle->min_band_freq = 20.0f;
             cast_handle->max_band_freq = 16000.0f;
 

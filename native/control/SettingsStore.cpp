@@ -11,7 +11,7 @@
 #include <vector>
 #include <unistd.h>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 using Json = nlohmann::json;
 
@@ -40,14 +40,14 @@ std::filesystem::path SettingsStore::defaultPath()
         const std::filesystem::path base(config);
 
         if (base.is_absolute())
-            return base / "cosmic-audio-fx" / "settings.json";
+            return base / "cfx-audio" / "settings.json";
     }
 
     if (const char* home = std::getenv("HOME")) {
         const std::filesystem::path base(home);
 
         if (base.is_absolute())
-            return base / ".config" / "cosmic-audio-fx"
+            return base / ".config" / "cfx-audio"
                         / "settings.json";
     }
 
@@ -172,4 +172,4 @@ void SettingsStore::save(const Json& settings) const
     }
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

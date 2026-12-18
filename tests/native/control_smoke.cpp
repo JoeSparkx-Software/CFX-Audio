@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <iostream>
 
-using namespace cosmic_audio_fx;
+using namespace cfx_audio;
 using Json = nlohmann::json;
 
 int main(int argc, char** argv)

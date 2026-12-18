@@ -3,15 +3,15 @@ resolver = "3"
 
 members = [
     "crates/audio-core",
-    "crates/cosmic-audio-fx",
+    "crates/cfx-audio",
 ]
 
 [workspace.package]
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 edition = "2024"
 license = "AGPL-3.0-or-later"
 authors = ["JoeSparkx Software"]
-repository = "https://github.com/JoeSparkx-Software/Cosmic-Audio-FX"
+repository = "https://github.com/JoeSparkx-Software/CFX-Audio"
 
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -11,18 +11,18 @@ if [[ $# -ne 1 ]]; then
 fi
 
 STAGE="$(realpath -e -- "$1")"
-APP_ID="io.github.JoeSparkx_Software.CosmicAudioFX"
+APP_ID="io.github.JoeSparkx_Software.CFXAudio"
 
 if [[ "$STAGE" == "/" ]] ||
-   [[ ! -f "$STAGE/usr/libexec/cosmic-audio-fx/cafx_audio_runner" ]]; then
+   [[ ! -f "$STAGE/usr/libexec/cfx-audio/cafx_audio_runner" ]]; then
     echo "Invalid native package staging directory" >&2
     exit 1
 fi
 
 # Graphical application
 install -Dm755 \
-    "$ROOT/target/release/cosmic-audio-fx" \
-    "$STAGE/usr/bin/cosmic-audio-fx"
+    "$ROOT/target/release/cfx-audio" \
+    "$STAGE/usr/bin/cfx-audio"
 
 # Desktop application launcher
 install -Dm644 \
@@ -31,11 +31,11 @@ install -Dm644 \
 
 # Application icon
 install -Dm644 \
-    "$ROOT/assets/icons/cosmic-audio-fx.svg" \
+    "$ROOT/assets/icons/cfx-audio.svg" \
     "$STAGE/usr/share/icons/hicolor/scalable/apps/$APP_ID.svg"
 
 # Application-specific symbolic icon theme
-ICON_THEME="CosmicAudioFX"
+ICON_THEME="CFXAudio"
 ICON_SOURCE="$ROOT/assets/icons/$ICON_THEME"
 ICON_DEST="$STAGE/usr/share/icons/$ICON_THEME"
 
@@ -51,18 +51,18 @@ do
 done
 
 # Installed systemd user service
-UNIT="$STAGE/usr/lib/systemd/user/cosmic-audio-fx.service"
+UNIT="$STAGE/usr/lib/systemd/user/cfx-audio.service"
 
 install -d "$(dirname "$UNIT")"
 
-sed 's|ExecStart=%h/.local/libexec/cosmic-audio-fx/cafx_audio_runner|ExecStart=/usr/libexec/cosmic-audio-fx/cafx_audio_runner|' \
-    "$ROOT/packaging/systemd/cosmic-audio-fx.service" \
+sed 's|ExecStart=%h/.local/libexec/cfx-audio/cafx_audio_runner|ExecStart=/usr/libexec/cfx-audio/cafx_audio_runner|' \
+    "$ROOT/packaging/systemd/cfx-audio.service" \
     > "$UNIT"
 
 chmod 644 "$UNIT"
 
 grep -Fxq \
-    'ExecStart=/usr/libexec/cosmic-audio-fx/cafx_audio_runner' \
+    'ExecStart=/usr/libexec/cfx-audio/cafx_audio_runner' \
     "$UNIT"
 
 # Documentation and licence
@@ -72,7 +72,7 @@ for file in README.md LICENSE \
 do
     install -Dm644 \
         "$ROOT/$file" \
-        "$STAGE/usr/share/doc/cosmic-audio-fx/$(basename "$file")"
+        "$STAGE/usr/share/doc/cfx-audio/$(basename "$file")"
 done
 
 echo "Desktop staging completed: $STAGE"

@@ -1,9 +1,9 @@
-# Cosmic Audio FX — Linux backend
+# CFX Audio — Linux backend
 
 This directory contains the native Linux audio backend,
 including PipeWire integration and CMake build configuration.
 
-Cosmic Audio FX builds upon the FxSound DSP engine and
+CFX Audio builds upon the FxSound DSP engine and
 community Linux integration work.
 
 For current documentation, see:

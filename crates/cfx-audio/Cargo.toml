@@ -1,5 +1,5 @@
 [package]
-name = "cosmic-audio-fx"
+name = "cfx-audio"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,7 +7,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
-cosmic-audio-core = { path = "../audio-core" }
+cfx-audio-core = { path = "../audio-core" }
 libcosmic.workspace = true
 tokio.workspace = true
 serde.workspace = true

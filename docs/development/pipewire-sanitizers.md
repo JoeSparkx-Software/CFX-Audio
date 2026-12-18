@@ -20,7 +20,7 @@ Three consecutive startup and shutdown cycles:
 | Standalone PipeWire context probe | 11031 |
 | Standalone probe with PIPEWIRE_DLCLOSE=false | 0 |
 
-The standalone probe contains no Cosmic Audio FX or FxSound
+The standalone probe contains no CFX Audio or FxSound
 code and reproduces the same allocation count and byte count.
 
 This indicates that the reported allocations are associated

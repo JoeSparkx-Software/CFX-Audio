@@ -1,5 +1,5 @@
 [Unit]
-Description=Cosmic Audio FX audio enhancement engine
+Description=CFX Audio audio enhancement engine
 Wants=pipewire.service wireplumber.service
 After=pipewire.service wireplumber.service
 StartLimitIntervalSec=60
@@ -7,7 +7,7 @@ StartLimitBurst=5
 
 [Service]
 Type=exec
-ExecStart=%h/.local/libexec/cosmic-audio-fx/cafx_audio_runner
+ExecStart=%h/.local/libexec/cfx-audio/cafx_audio_runner
 Restart=on-failure
 RestartSec=2s
 RestartPreventExitStatus=6

@@ -6,7 +6,7 @@
 #include <complex>
 #include <cstddef>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class SpectrumAnalyzer final {
 public:
@@ -43,4 +43,4 @@ private:
     void transform(const Samples& samples);
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

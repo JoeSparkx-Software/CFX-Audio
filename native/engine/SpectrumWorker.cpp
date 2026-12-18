@@ -4,7 +4,7 @@
 
 #include <algorithm>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 using namespace std::chrono_literals;
 
@@ -187,4 +187,4 @@ void SpectrumWorker::run()
     }
 }
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

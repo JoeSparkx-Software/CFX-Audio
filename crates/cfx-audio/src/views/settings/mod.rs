@@ -121,7 +121,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                     ),
                 )
                 .push(
-                    theme::standard_button("Quit Cosmic Audio FX").on_press_maybe(
+                    theme::standard_button("Quit CFX Audio").on_press_maybe(
                         controls_available
                             .then_some(Message::EngineActionRequested(EngineAction::Quit)),
                     ),
@@ -132,7 +132,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             content = content
                 .push(widget::text::title3("Automatic routing"))
                 .push(widget::text::body(
-                    "Use Cosmic Audio FX as the system output when the engine starts.",
+                    "Use CFX Audio as the system output when the engine starts.",
                 ));
 
             let routing_control: Element<'_, Message> = if let Some(status) = &app.status {
@@ -163,7 +163,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 ));
 
             let system_output = match app.devices.system_output.as_deref() {
-                Some("cosmic_audio_fx") => "Cosmic Audio FX",
+                Some("cfx_audio") => "CFX Audio",
                 Some(id) => app
                     .devices
                     .devices
@@ -242,7 +242,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             content = content
                 .push(widget::text::title3("Application theme"))
                 .push(widget::text::body(
-                    "Cosmic Audio FX — independent desktop styling",
+                    "CFX Audio — independent desktop styling",
                 ))
                 .push(widget::text::title3("Spectrum visualizer"))
                 .push(
@@ -460,7 +460,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .push(widget::text::title3("Buy me a coffee")),
                 )
                 .push(widget::text::body(
-                    "Optional donations support continued development, testing and maintenance of Cosmic Audio FX.",
+                    "Optional donations support continued development, testing and maintenance of CFX Audio.",
                 ))
                 .push(
                     theme::suggested_button("Support me on Ko-fi")
@@ -473,7 +473,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
             content = content
                 .push(widget::text::body(
-                    "Cosmic Audio FX is free and open-source. All audio features are available without donations.",
+                    "CFX Audio is free and open-source. All audio features are available without donations.",
                 ))
                 .push(
                     widget::container(donation)
@@ -518,7 +518,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
         SettingsPage::About => {
             let logo = widget::icon::from_svg_bytes(
-                include_bytes!("../../../../../assets/icons/cosmic-audio-fx.svg").as_slice(),
+                include_bytes!("../../../../../assets/icons/cfx-audio.svg").as_slice(),
             );
 
             let available = !app.project_link_busy;
@@ -532,7 +532,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .push(
                             widget::column::with_capacity(2)
                                 .spacing(4)
-                                .push(widget::text::title1("Cosmic Audio FX"))
+                                .push(widget::text::title1("CFX Audio"))
                                 .push(widget::text::body(concat!(
                                     "Version ",
                                     env!("CARGO_PKG_VERSION")

@@ -11,7 +11,7 @@ use cosmic::app::Task;
 use cosmic::prelude::*;
 use cosmic::{Core, executor, iced};
 
-use cosmic_audio_core::{
+use cfx_audio_core::{
     AudioClient, AudioError, AudioStatus, DeviceList, Effect, EngineService, EqualizerResolution,
     Preset,
 };
@@ -99,11 +99,11 @@ impl cosmic::Application for App {
     type Flags = ();
     type Message = Message;
 
-    const APP_ID: &'static str = "io.github.JoeSparkx_Software.CosmicAudioFX";
+    const APP_ID: &'static str = "io.github.JoeSparkx_Software.CFXAudio";
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
         let logo = cosmic::widget::icon::from_svg_bytes(
-            include_bytes!("../../../assets/icons/cosmic-audio-fx.svg").as_slice(),
+            include_bytes!("../../../assets/icons/cfx-audio.svg").as_slice(),
         );
 
         vec![cosmic::widget::icon(logo).size(28).into()]
@@ -183,10 +183,10 @@ impl cosmic::Application for App {
             last_refresh: Instant::now(),
         };
 
-        app.set_header_title("Cosmic Audio FX".into());
+        app.set_header_title("CFX Audio".into());
 
         let title_task = if let Some(id) = app.core.main_window_id() {
-            app.set_window_title("Cosmic Audio FX".into(), id)
+            app.set_window_title("CFX Audio".into(), id)
         } else {
             Task::none()
         };

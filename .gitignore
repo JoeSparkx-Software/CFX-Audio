@@ -368,7 +368,7 @@ _CPack_Packages/
 
 
 
-# Cosmic Audio FX build artifacts
+# CFX Audio build artifacts
 /build/
 /build-*/
 /target/

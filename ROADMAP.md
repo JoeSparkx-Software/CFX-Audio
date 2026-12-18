@@ -1,4 +1,4 @@
-# Cosmic Audio FX Roadmap
+# CFX Audio Roadmap
 
 ## Initial alpha
 

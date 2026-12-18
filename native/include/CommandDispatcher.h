@@ -12,7 +12,7 @@
 #include <mutex>
 #include <string>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class CommandDispatcher final {
 public:
@@ -55,4 +55,4 @@ private:
     bool autoRoute_ = false;
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

@@ -39,24 +39,24 @@ struct SocketGuard {
 void printHelp()
 {
     std::cout <<
-        "Cosmic Audio FX command-line interface\n\n"
+        "CFX Audio command-line interface\n\n"
         "Usage:\n"
-        "  cosmic-audio-fx --status\n"
-        "  cosmic-audio-fx --spectrum\n"
-        "  cosmic-audio-fx --list-presets\n"
-        "  cosmic-audio-fx --power=0|1\n"
-        "  cosmic-audio-fx --preset=\"Music\"\n"
-        "  cosmic-audio-fx "
+        "  cfx-audio --status\n"
+        "  cfx-audio --spectrum\n"
+        "  cfx-audio --list-presets\n"
+        "  cfx-audio --power=0|1\n"
+        "  cfx-audio --preset=\"Music\"\n"
+        "  cfx-audio "
             "--set_effect=\"bass:8,clarity:5\"\n"
-        "  cosmic-audio-fx --num_bands=5|10|15|20|31\n"
-        "  cosmic-audio-fx --reset_eq\n"
-        "  cosmic-audio-fx --set_band_gain=\"0:3,1:-2\"\n"
-        "  cosmic-audio-fx --set_band_freq=\"0:25\"\n"
-        "  cosmic-audio-fx --balance=0\n"
-        "  cosmic-audio-fx --master_gain=-3\n"
-        "  cosmic-audio-fx --filter_q=1.5\n"
-        "  cosmic-audio-fx --volume_leveling=2\n"
-        "  cosmic-audio-fx --help\n\n"
+        "  cfx-audio --num_bands=5|10|15|20|31\n"
+        "  cfx-audio --reset_eq\n"
+        "  cfx-audio --set_band_gain=\"0:3,1:-2\"\n"
+        "  cfx-audio --set_band_freq=\"0:25\"\n"
+        "  cfx-audio --balance=0\n"
+        "  cfx-audio --master_gain=-3\n"
+        "  cfx-audio --filter_q=1.5\n"
+        "  cfx-audio --volume_leveling=2\n"
+        "  cfx-audio --help\n\n"
         "Effects (0-10):\n"
         "  fidelity / clarity\n"
         "  ambience\n"
@@ -387,7 +387,7 @@ Json sendRequest(const Json& request)
 
     const std::string path =
         std::string(runtime) +
-        "/cosmic-audio-fx/control.sock";
+        "/cfx-audio/control.sock";
 
     sockaddr_un address{};
     address.sun_family = AF_UNIX;
@@ -562,7 +562,7 @@ int main(int argc, char** argv)
         return 0;
 
     } catch (const std::exception& error) {
-        std::cerr << "Cosmic Audio FX: "
+        std::cerr << "CFX Audio: "
                   << error.what() << '\n';
 
         return 1;

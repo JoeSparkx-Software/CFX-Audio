@@ -11,7 +11,7 @@
 #include <vector>
 #include <utility>
 
-namespace cosmic_audio_fx {
+namespace cfx_audio {
 
 class CosmicAudioEngine final {
 public:
@@ -92,4 +92,4 @@ private:
     bool muted_ = false;
 };
 
-} // namespace cosmic_audio_fx
+} // namespace cfx_audio

@@ -8,7 +8,7 @@ use cosmic::iced::Length;
 use cosmic::prelude::*;
 use cosmic::widget;
 
-use cosmic_audio_core::Effect;
+use cfx_audio_core::Effect;
 
 pub fn view(app: &App) -> Element<'_, Message> {
     let mut content = widget::column::with_capacity(10)

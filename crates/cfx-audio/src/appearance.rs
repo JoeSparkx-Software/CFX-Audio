@@ -80,7 +80,7 @@ pub fn config_directory() -> io::Result<PathBuf> {
         })
         .ok_or_else(|| io::Error::other("Unable to determine configuration directory"))?;
 
-    Ok(base.join("cosmic-audio-fx"))
+    Ok(base.join("cfx-audio"))
 }
 
 impl Appearance {

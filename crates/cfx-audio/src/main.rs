@@ -16,7 +16,7 @@ use cosmic::iced::Size;
 
 fn main() -> cosmic::iced::Result {
     let settings = Settings::default()
-        .default_icon_theme("CosmicAudioFX")
+        .default_icon_theme("CFXAudio")
         .size(Size::new(960.0, 540.0))
         .default_text_size(13.0)
         .transparent(false)

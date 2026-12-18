@@ -25,13 +25,13 @@
 
 namespace pw = fxsound_linux;
 
-using cosmic_audio_fx::CosmicAudioEngine;
+using cfx_audio::CosmicAudioEngine;
 using namespace std::chrono_literals;
 
 namespace {
 
 using Json = nlohmann::json;
-using cosmic_audio_fx::SettingsStore;
+using cfx_audio::SettingsStore;
 
 class SettingsAutosave final {
 public:
@@ -128,7 +128,7 @@ public:
     EngineInstanceLock()
     {
         const auto directory =
-            cosmic_audio_fx::ControlServer::socketPath().parent_path();
+            cfx_audio::ControlServer::socketPath().parent_path();
 
         if (::mkdir(directory.c_str(), 0700) < 0 &&
             errno != EEXIST)
@@ -167,7 +167,7 @@ public:
 
             if (error == EWOULDBLOCK || error == EAGAIN)
                 throw EngineAlreadyRunning(
-                    "Cosmic Audio FX is already running");
+                    "CFX Audio is already running");
 
             throw std::runtime_error(
                 "Cannot acquire engine lock");
@@ -247,7 +247,7 @@ int main(int argc, char** argv)
 
         engine.setEnabled(true);
 
-        cosmic_audio_fx::PresetCatalog catalog;
+        cfx_audio::PresetCatalog catalog;
 
         if (!catalog.scan(
                 engine,
@@ -258,7 +258,7 @@ int main(int argc, char** argv)
                 "Cannot discover factory presets");
         }
 
-        cosmic_audio_fx::CommandDispatcher dispatcher(
+        cfx_audio::CommandDispatcher dispatcher(
             engine, catalog, [] {
                 auto devices = nlohmann::json::array();
 
@@ -321,7 +321,7 @@ int main(int argc, char** argv)
 
         try {
             dispatcher.loadCustomPresets(
-                cosmic_audio_fx::CustomPresetStore::defaultPath());
+                cfx_audio::CustomPresetStore::defaultPath());
 
             std::cout << "[presets] custom library loaded\n";
         } catch (const std::exception& error) {
@@ -379,7 +379,7 @@ int main(int argc, char** argv)
             {"params", {{"enabled", autoRoute}}}
         });
 
-        cosmic_audio_fx::ControlServer server(
+        cfx_audio::ControlServer server(
             dispatcher);
 
         pw::pwSetVerbose(true);
@@ -438,7 +438,7 @@ int main(int argc, char** argv)
             bool activated = false;
 
             for (int i = 0; i < 20 && running; ++i) {
-                if (pw::pwGetDefaultOutput() == "cosmic_audio_fx") {
+                if (pw::pwGetDefaultOutput() == "cfx_audio") {
                     activated = true;
                     break;
                 }
@@ -475,13 +475,13 @@ int main(int argc, char** argv)
                   << server.socketPath()
                   << std::endl;
 
-        std::cout << "\nCosmic Audio FX is running\n"
+        std::cout << "\nCFX Audio is running\n"
                   << "Enhancement: "
                   << (engine.isEnabled() ? "ENABLED" : "BYPASSED")
                   << '\n'
                   << "Output: "
                   << pw::pwGetSelectedOutput()
-                  << "\nRoute a music player to cosmic_audio_fx."
+                  << "\nRoute a music player to cfx_audio."
                   << "\nPress Ctrl+C to stop.\n"
                   << std::endl;
 
@@ -531,7 +531,7 @@ int main(int argc, char** argv)
             }
         }
 
-        std::cout << "\nStopping Cosmic Audio FX..."
+        std::cout << "\nStopping CFX Audio..."
                   << std::endl;
 
         server.stop();

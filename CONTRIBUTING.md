@@ -1,6 +1,6 @@
-# Contributing to Cosmic Audio FX
+# Contributing to CFX Audio
 
-Thank you for your interest in contributing to Cosmic Audio FX. The project welcomes developers, testers, documentation writers and members of the Linux audio community.
+Thank you for your interest in contributing to CFX Audio. The project welcomes developers, testers, documentation writers and members of the Linux audio community.
 
 ## Ways to contribute
 
@@ -106,7 +106,7 @@ Examples:
 
 Please include:
 
-- Cosmic Audio FX version
+- CFX Audio version
 - Linux distribution and version
 - Desktop environment
 - Wayland or X11 session
