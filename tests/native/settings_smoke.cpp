@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 #include "SettingsStore.h"
+#include "CustomPresetStore.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -112,6 +113,127 @@ int main()
 
     check(store.load().value() == settings,
           "Recovery by writing valid settings");
+
+
+    using cosmic_audio_fx::CustomPresetStore;
+
+    const auto presetPath =
+        cleanup.path / "presets.json";
+
+    CustomPresetStore custom(
+        presetPath, {"Music", "Bass Boost"});
+
+    check(custom.entries().empty(),
+          "Custom preset collection initially empty");
+
+    Json snapshot = {
+        {"power", true},
+        {"auto_route", true},
+        {"output", "test-device"},
+        {"effects", {{"bass", 4.5}}},
+        {"equalizer", {{"num_bands", 15}}}
+    };
+
+    custom.create("Studio", snapshot);
+
+    check(custom.contains("Studio"),
+          "Custom preset created");
+
+    check(custom.get("Studio") == Json({
+        {"effects", snapshot["effects"]},
+        {"equalizer", snapshot["equalizer"]}
+    }), "Preset contains sound configuration only");
+
+    check(!custom.get("Studio").contains("power") &&
+          !custom.get("Studio").contains("output") &&
+          !custom.get("Studio").contains("auto_route"),
+          "Application settings excluded from preset");
+
+    check(rejects([&] {
+        custom.create("Studio", snapshot);
+    }), "Duplicate preset rejected");
+
+    check(rejects([&] {
+        custom.create("Music", snapshot);
+    }), "Factory preset name protected");
+
+    check(rejects([&] {
+        custom.update("Bass Boost", snapshot);
+    }), "Factory overwrite rejected");
+
+    check(rejects([&] {
+        custom.remove("Music");
+    }), "Factory deletion rejected");
+
+    check(rejects([&] {
+        custom.create("", snapshot);
+    }), "Empty preset name rejected");
+
+    check(rejects([&] {
+        custom.create("../invalid", snapshot);
+    }), "Unsafe preset name rejected");
+
+    snapshot["effects"]["bass"] = 7.0;
+
+    custom.update("Studio", snapshot);
+
+    check(custom.get("Studio")["effects"]["bass"] == 7.0,
+          "Custom preset updated");
+
+    custom.rename("Studio", "Headphones");
+
+    check(!custom.contains("Studio") &&
+          custom.contains("Headphones"),
+          "Custom preset renamed");
+
+    check(rejects([&] {
+        custom.rename("Headphones", "Music");
+    }), "Rename to factory preset rejected");
+
+    check(rejects([&] {
+        custom.update("Missing", snapshot);
+    }), "Overwrite requires existing custom preset");
+
+    CustomPresetStore reopened(
+        presetPath, {"Music", "Bass Boost"});
+
+    check(reopened.entries() == custom.entries(),
+          "Custom presets survive reopening");
+
+    check(reopened.get("Headphones")["effects"]["bass"] == 7.0,
+          "Custom preset values restored exactly");
+
+    const auto previous = reopened.entries();
+
+    check(rejects([&] {
+        reopened.update("Headphones", Json::object());
+    }), "Invalid preset data rejected");
+
+    check(reopened.entries() == previous,
+          "Invalid update preserves existing preset");
+
+    reopened.remove("Headphones");
+
+    check(reopened.entries().empty(),
+          "Custom preset deleted");
+
+    CustomPresetStore afterDeletion(
+        presetPath, {"Music", "Bass Boost"});
+
+    check(afterDeletion.entries().empty(),
+          "Preset deletion persisted");
+
+    SettingsStore corrupt(presetPath);
+    corrupt.save(Json({
+        {"Broken", {{"effects", 123}}}
+    }));
+
+    check(rejects([&] {
+        CustomPresetStore invalid(presetPath);
+    }), "Invalid stored preset detected");
+
+    check(corrupt.load().value().contains("Broken"),
+          "Invalid stored data preserved for recovery");
 
     std::cout << "\nFailures: " << failures << '\n';
 
