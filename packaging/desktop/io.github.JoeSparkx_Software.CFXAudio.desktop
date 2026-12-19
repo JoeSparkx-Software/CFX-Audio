@@ -8,3 +8,4 @@ Type=Application
 Categories=AudioVideo;Audio;Settings;
 Keywords=Audio;Sound;Equalizer;Bass;DSP;PipeWire;
 StartupNotify=true
+StartupWMClass=cfx-audio

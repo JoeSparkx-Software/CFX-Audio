@@ -10,3 +10,4 @@ Terminal=false
 Categories=AudioVideo;Audio;
 Keywords=Audio;Sound;Equalizer;DSP;PipeWire;FxSound;
 StartupNotify=true
+StartupWMClass=cfx-audio

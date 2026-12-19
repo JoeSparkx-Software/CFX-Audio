@@ -42,6 +42,8 @@ configured user service.
 
 ### Graphics compatibility
 
+The development GUI selects OpenGL when every detected DRM card uses the legacy `radeon` kernel driver and no explicit `WGPU_BACKEND` was supplied. Unknown or mixed configurations keep wgpu's normal selection. This is a targeted workaround, not a general Vulkan capability probe.
+
 To select OpenGL explicitly during development:
 
     WGPU_BACKEND=gl cargo run -p cfx-audio

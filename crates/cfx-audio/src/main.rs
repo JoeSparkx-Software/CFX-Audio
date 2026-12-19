@@ -4,6 +4,7 @@ mod app;
 mod appearance;
 mod links;
 mod message;
+mod renderer;
 mod spectrum;
 mod theme;
 mod update_preferences;
@@ -15,6 +16,8 @@ use cosmic::app::Settings;
 use cosmic::iced::Size;
 
 fn main() -> cosmic::iced::Result {
+    renderer::configure_backend();
+
     let settings = Settings::default()
         .default_icon_theme("CFXAudio")
         .size(Size::new(960.0, 540.0))

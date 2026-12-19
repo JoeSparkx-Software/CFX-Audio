@@ -121,7 +121,9 @@ On a physical Linux Mint 22.3 Cinnamon/X11 laptop using AMD Radeon R4/R5 graphic
 WGPU_BACKEND=gl cfx-audio
 ```
 
-This is a temporary per-launch override; no graphics-driver changes or reboot are needed. It does not change the background audio engine. If the Cinnamon taskbar shows a generic icon, that is a separate known issue in alpha.2. The X11 window class reported on the affected laptop is `cfx-audio`.
+The development branch includes targeted automatic OpenGL selection for systems where every detected DRM card uses the legacy Radeon driver. It respects explicit `WGPU_BACKEND` overrides. This change is pending package and hardware testing for the next alpha.
+
+This is a temporary per-launch override; no graphics-driver changes or reboot are needed. It does not change the background audio engine. If the Cinnamon taskbar shows a generic icon, that is a separate known issue in alpha.2. The X11 window class reported on the affected laptop is `cfx-audio`. The development branch now supplies this value as `StartupWMClass` in the desktop entries; physical confirmation is pending.
 
 If reporting a graphics issue, include your distribution, session type and graphics details:
 
