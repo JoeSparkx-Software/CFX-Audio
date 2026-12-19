@@ -75,7 +75,9 @@ pub fn configure_backend() {
     command.args(env::args_os().skip(1));
     set_gl_environment(&mut command, explicit_software);
     if explicit_software {
-        eprintln!("CFX Audio: legacy Radeon driver detected; selecting OpenGL with user software-rendering setting");
+        eprintln!(
+            "CFX Audio: legacy Radeon driver detected; selecting OpenGL with user software-rendering setting"
+        );
     } else {
         eprintln!("CFX Audio: legacy Radeon driver detected; selecting software OpenGL");
     }
