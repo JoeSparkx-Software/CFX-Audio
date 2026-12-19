@@ -13,9 +13,9 @@ The graphical interface is a separate Rust application.
 
 For graphical corruption on older hardware, close the GUI and launch it from a terminal with:
 
-    WGPU_BACKEND=gl cfx-audio
+    LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl cfx-audio
 
-This selects OpenGL for the graphical application only. It does not change the audio engine or permanently set the environment variable.
+Alpha.3 automatically uses software OpenGL for legacy Radeon-only DRM configurations unless explicitly overridden. Use `WGPU_BACKEND=gl cfx-audio` to test hardware OpenGL, or `WGPU_BACKEND=vulkan cfx-audio` on a supported system. These overrides affect the graphical application only, not the audio engine or subsequent launches. Software rendering may increase CPU usage; the spectrum visualiser was not rendering on the physical Mint 22.3 test laptop and remains under investigation.
 
 ## Status and monitoring
 

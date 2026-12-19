@@ -92,7 +92,7 @@ Closing the graphical interface does not stop audio processing. The interface ca
 
 ## Development status
 
-**Current release: 0.1.0-alpha.2 — Public Alpha**
+**Version: 0.1.0-alpha.3 — Public Alpha**
 
 CFX Audio is undergoing community testing. The core audio engine,
 graphical interface, presets, equalizer and system audio integration
@@ -109,21 +109,25 @@ from the Linux community is particularly welcome.
 | Ubuntu / GNOME | Successfully tested |
 | Kubuntu / KDE Plasma | Successfully tested following icon compatibility fixes |
 | Fedora / KDE Plasma | Successfully tested |
-| Linux Mint / Cinnamon (X11) | Physical hardware: mouse and controls work; legacy Radeon rendering issue resolved with OpenGL override; taskbar icon issue remains in alpha.2 |
+| Linux Mint / Cinnamon (X11) | Physical Mint 22.3 hardware: controls and taskbar icon verified; software OpenGL resolves observed corruption; spectrum visualiser not rendering in compatibility mode |
 
 Testing across additional hardware and distributions is ongoing. A mouse interaction issue was previously observed in an X11 virtual machine, but was not reproduced on the physical Mint 22.3 laptop. Wayland on Mint has not yet been verified.
 
 ### Legacy graphics troubleshooting
 
-On a physical Linux Mint 22.3 Cinnamon/X11 laptop using AMD Radeon R4/R5 graphics and the legacy `radeon` kernel driver, Vulkan was exposed through CPU rendering only. Alpha.2 displayed graphical corruption despite working mouse controls. Closing the GUI and using the OpenGL backend resolved the rendering problem:
+On a physical Linux Mint 22.3 Cinnamon/X11 laptop with AMD Radeon R4/R5 graphics and the legacy `radeon` kernel driver, GUI corruption persisted intermittently with hardware OpenGL, including after a fresh reboot. Software OpenGL rendered the interface correctly, with a slightly slower launch but responsive controls.
+
+Alpha.3 automatically selects software OpenGL when every detected DRM card uses the legacy Radeon driver. Unknown, mixed and newer GPU configurations keep the normal renderer selection. Explicit `WGPU_BACKEND` or `LIBGL_ALWAYS_SOFTWARE` settings are respected.
+
+To reproduce the tested workaround manually after closing the GUI:
 
 ```bash
-WGPU_BACKEND=gl cfx-audio
+LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl cfx-audio
 ```
 
-The development branch includes targeted automatic OpenGL selection for systems where every detected DRM card uses the legacy Radeon driver. It respects explicit `WGPU_BACKEND` overrides. This change is pending package and hardware testing for the next alpha.
+To test hardware OpenGL explicitly, use `WGPU_BACKEND=gl cfx-audio`. These per-launch overrides do not change the background audio engine. The Cinnamon taskbar icon was verified on the physical laptop after adding `StartupWMClass=cfx-audio`.
 
-This is a temporary per-launch override; no graphics-driver changes or reboot are needed. It does not change the background audio engine. If the Cinnamon taskbar shows a generic icon, that is a separate known issue in alpha.2. The X11 window class reported on the affected laptop is `cfx-audio`. The development branch now supplies this value as `StartupWMClass` in the desktop entries; physical confirmation is pending.
+**Known limitation:** The spectrum visualiser did not render during the software OpenGL test on this laptop. The cause is not yet confirmed; visualiser investigation is deferred. Wider graphics and audio testing remains ongoing.
 
 If reporting a graphics issue, include your distribution, session type and graphics details:
 
@@ -151,7 +155,7 @@ The initial alpha provides native 64-bit x86 packages.
 ### Ubuntu, Pop!_OS and compatible Debian-based distributions
 
 ```bash
-sudo apt install ./cfx-audio_0.1.0~alpha2_amd64.deb
+sudo apt install ./cfx-audio_0.1.0~alpha3_amd64.deb
 ```
 
 ### Fedora
@@ -161,8 +165,8 @@ described below.
 
 ```bash
 sudo rpmkeys --import RPM-GPG-KEY-CFXAudio.asc
-rpmkeys --checksig cfx-audio-0.1.0-0.1.alpha2.fc44.x86_64.rpm
-sudo dnf install ./cfx-audio-0.1.0-0.1.alpha2.fc44.x86_64.rpm
+rpmkeys --checksig cfx-audio-0.1.0-0.1.alpha3.fc44.x86_64.rpm
+sudo dnf install ./cfx-audio-0.1.0-0.1.alpha3.fc44.x86_64.rpm
 ```
 
 ### Release authenticity and integrity

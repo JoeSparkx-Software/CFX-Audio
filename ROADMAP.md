@@ -24,9 +24,11 @@
 ## Alpha compatibility fixes
 
 - [x] Confirm Cinnamon controls on physical Mint 22.3 hardware
-- [x] Identify OpenGL workaround for legacy Radeon rendering corruption
-- [ ] Confirm automatic OpenGL selection on affected hardware
-- [ ] Verify Cinnamon taskbar icon after launcher matching fix
+- [x] Identify software OpenGL workaround for legacy Radeon rendering corruption
+- [x] Verify Cinnamon taskbar icon after launcher matching fix
+- [x] Confirm automatic OpenGL environment selection on affected hardware
+- [ ] Verify packaged automatic software OpenGL selection after a fresh restart
+- [ ] Investigate missing spectrum visualiser during software OpenGL test
 - [ ] Test Linux Mint Wayland session
 
 ## Beta development
@@ -53,7 +55,7 @@
 ## Post-applet compatibility and appearance polish
 
 - [ ] Capability-based automatic graphics backend selection (prefer hardware Vulkan, use hardware OpenGL when more suitable)
-- [ ] Renderer preference in Appearance settings: Automatic, Vulkan or OpenGL; apply on GUI restart without stopping the audio engine
+- [ ] Renderer preference in Appearance settings: Automatic, Vulkan, OpenGL or software OpenGL; apply on GUI restart without stopping the audio engine
 - [ ] Selectable application themes and built-in colour schemes
 - [ ] Explore custom accent colours and additional theme presets
 - [ ] Check contrast, readability and accessibility across themes and supported desktops

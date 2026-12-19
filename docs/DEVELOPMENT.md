@@ -42,13 +42,17 @@ configured user service.
 
 ### Graphics compatibility
 
-The development GUI selects OpenGL when every detected DRM card uses the legacy `radeon` kernel driver and no explicit `WGPU_BACKEND` was supplied. Unknown or mixed configurations keep wgpu's normal selection. This is a targeted workaround, not a general Vulkan capability probe.
+The GUI selects software OpenGL when every detected DRM card uses the legacy `radeon` kernel driver and no explicit `WGPU_BACKEND` was supplied. Unknown or mixed configurations keep wgpu's normal selection. This targeted workaround follows physical Mint 22.3 testing where hardware OpenGL remained unreliable. An explicitly supplied `LIBGL_ALWAYS_SOFTWARE` value is preserved.
 
-To select OpenGL explicitly during development:
+For software OpenGL testing:
+
+    LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl cargo run -p cfx-audio
+
+For explicit hardware OpenGL testing:
 
     WGPU_BACKEND=gl cargo run -p cfx-audio
 
-For an installed release, use `WGPU_BACKEND=gl cfx-audio`. For Vulkan testing use `WGPU_BACKEND=vulkan`, provided it is supported on the test system.
+For an installed release, substitute `cfx-audio` for `cargo run -p cfx-audio`. For Vulkan testing use `WGPU_BACKEND=vulkan` if supported. The software-rendering test had a slower startup, responsive controls and a non-rendering spectrum visualiser; the latter requires further investigation.
 
 When reporting X11 window icon problems, use `xprop WM_CLASS` and click the CFX Audio window. On the physical Mint 22.3 Cinnamon test machine, both fields were `cfx-audio`. The desktop launcher identifier and the X11 class are separate values.
 

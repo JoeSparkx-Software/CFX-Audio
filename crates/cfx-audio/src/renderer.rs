@@ -7,8 +7,9 @@ use std::os::unix::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
-/// Avoid software Vulkan on systems whose DRM cards all use the legacy
-/// radeon driver. Leave unknown, mixed and newer GPU configurations alone.
+/// Use software OpenGL on systems whose DRM cards all use the legacy
+/// radeon driver. Hardware OpenGL also showed corruption on the Mint test laptop.
+/// Leave unknown, mixed and newer GPU configurations alone.
 fn uses_only_legacy_radeon(drm: &Path) -> bool {
     let Ok(entries) = fs::read_dir(drm) else {
         return false;
@@ -43,6 +44,13 @@ fn should_prefer_gl(explicit_backend: bool, drm: &Path) -> bool {
     !explicit_backend && uses_only_legacy_radeon(drm)
 }
 
+fn set_gl_environment(command: &mut Command, explicit_software: bool) {
+    command.env("WGPU_BACKEND", "gl");
+    if !explicit_software {
+        command.env("LIBGL_ALWAYS_SOFTWARE", "1");
+    }
+}
+
 /// Run before libcosmic initializes its renderer. Re-exec with a child
 /// environment instead of mutating the process environment (unsafe in Rust
 /// 2024). The explicit override prevents a second re-exec.
@@ -62,11 +70,16 @@ pub fn configure_backend() {
         }
     };
 
-    eprintln!("CFX Audio: legacy Radeon driver detected; selecting OpenGL");
-    let error = Command::new(executable)
-        .args(env::args_os().skip(1))
-        .env("WGPU_BACKEND", "gl")
-        .exec();
+    let explicit_software = env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some();
+    let mut command = Command::new(executable);
+    command.args(env::args_os().skip(1));
+    set_gl_environment(&mut command, explicit_software);
+    if explicit_software {
+        eprintln!("CFX Audio: legacy Radeon driver detected; selecting OpenGL with user software-rendering setting");
+    } else {
+        eprintln!("CFX Audio: legacy Radeon driver detected; selecting software OpenGL");
+    }
+    let error = command.exec();
     eprintln!("CFX Audio: OpenGL re-launch failed: {error}");
 }
 
@@ -98,6 +111,28 @@ mod tests {
         let drm = tempfile::tempdir().unwrap();
         card(drm.path(), "card0", "radeon");
         assert!(!should_prefer_gl(true, drm.path()));
+    }
+
+    #[test]
+    fn automatic_gl_uses_software_rendering() {
+        let mut command = Command::new("cfx-audio");
+        set_gl_environment(&mut command, false);
+        let backend = command.get_envs().find(|(key, _)| *key == "WGPU_BACKEND");
+        let software = command
+            .get_envs()
+            .find(|(key, _)| *key == "LIBGL_ALWAYS_SOFTWARE");
+        assert_eq!(backend.unwrap().1, Some(OsStr::new("gl")));
+        assert_eq!(software.unwrap().1, Some(OsStr::new("1")));
+    }
+
+    #[test]
+    fn explicit_software_setting_is_preserved() {
+        let mut command = Command::new("cfx-audio");
+        set_gl_environment(&mut command, true);
+        let software = command
+            .get_envs()
+            .find(|(key, _)| *key == "LIBGL_ALWAYS_SOFTWARE");
+        assert!(software.is_none());
     }
 
     #[test]
