@@ -15,6 +15,23 @@ impl EngineService {
     pub const UNIT: &'static str = "cfx-audio.service";
 
     pub fn start() -> Result<(), AudioError> {
+        if let Some(image) = std::env::var_os("APPIMAGE") {
+            let state = Command::new("systemctl")
+                .args([
+                    "--user",
+                    "show",
+                    "--property=LoadState",
+                    "--value",
+                    Self::UNIT,
+                ])
+                .output()
+                .map_err(|error| AudioError::Service(error.to_string()))?;
+
+            if String::from_utf8_lossy(&state.stdout).trim() == "not-found" {
+                return Self::start_appimage(&image);
+            }
+        }
+
         let output = Command::new("systemctl")
             .args(["--user", "--no-block", "start", Self::UNIT])
             .output()
@@ -27,6 +44,37 @@ impl EngineService {
         }
 
         Ok(())
+    }
+
+    fn start_appimage(image: &std::ffi::OsStr) -> Result<(), AudioError> {
+        let output = Command::new("systemd-run")
+            .args([
+                "--user",
+                "--collect",
+                "--unit=cfx-audio.service",
+                "--service-type=exec",
+                "--property=Restart=on-failure",
+                "--property=RestartSec=2s",
+                "--property=RestartPreventExitStatus=6",
+                "--property=KillSignal=SIGTERM",
+                "--property=TimeoutStopSec=20s",
+                "--property=UMask=0077",
+                "--property=Wants=pipewire.service wireplumber.service",
+                "--property=After=pipewire.service wireplumber.service",
+                "--",
+            ])
+            .arg(image)
+            .arg("--engine")
+            .output()
+            .map_err(|error| AudioError::Service(error.to_string()))?;
+
+        if output.status.success() {
+            Ok(())
+        } else {
+            Err(AudioError::Service(
+                String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+            ))
+        }
     }
 
     pub fn stop(client: &AudioClient) -> Result<(), AudioError> {
@@ -56,6 +104,10 @@ impl EngineService {
     }
 
     pub fn start_at_login() -> Result<bool, AudioError> {
+        if std::env::var_os("APPIMAGE").is_some() {
+            return Ok(false);
+        }
+
         let output = Command::new("systemctl")
             .args(["--user", "is-enabled", Self::UNIT])
             .output()
@@ -79,6 +131,12 @@ impl EngineService {
     }
 
     pub fn set_start_at_login(enabled: bool) -> Result<bool, AudioError> {
+        if std::env::var_os("APPIMAGE").is_some() {
+            return Err(AudioError::Service(
+                "Automatic startup is not supported in portable mode".into(),
+            ));
+        }
+
         let action = if enabled { "enable" } else { "disable" };
 
         let output = Command::new("systemctl")

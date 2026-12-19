@@ -98,6 +98,7 @@ exit 0
 %doc %{_docdir}/%{name}/COMMAND_LINE_OPTIONS.md
 
 %{_bindir}/cfx-audio
+%{_bindir}/cfx-applet-cosmic
 %{_bindir}/cfx-audio-cli
 %{_libexecdir}/cfx-audio/
 %{_userunitdir}/cfx-audio.service
@@ -105,3 +106,6 @@ exit 0
 %{_datadir}/applications/io.github.JoeSparkx_Software.CFXAudio.desktop
 %{_datadir}/icons/hicolor/scalable/apps/io.github.JoeSparkx_Software.CFXAudio.svg
 %{_datadir}/icons/CFXAudio/
+
+%{_datadir}/applications/io.github.JoeSparkx_Software.CFXAudio.Applet.desktop
+%{_datadir}/icons/hicolor/scalable/apps/cfx-audio-symbolic.svg

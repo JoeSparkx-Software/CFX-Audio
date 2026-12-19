@@ -172,7 +172,7 @@ jobs:
             --no-tests=error
 
       - name: Build graphical application
-        run: cargo build --release --locked -p cfx-audio
+        run: cargo build --release --locked -p cfx-audio -p cfx-applet-cosmic
 
       - name: Stage application
         run: |
@@ -186,6 +186,18 @@ jobs:
             "$STAGE/usr/share/applications/"*.desktop
 
           echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Archive application staging
+        run: |
+          tar -C "$STAGE" -czf "$RUNNER_TEMP/cfx-appdir.tar.gz" .
+
+      - name: Upload application staging
+        uses: actions/upload-artifact@v7
+        with:
+          name: cfx-audio-appdir-amd64
+          path: ${{ runner.temp }}/cfx-appdir.tar.gz
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Generate Debian package
         run: |
@@ -304,7 +316,7 @@ jobs:
             --no-tests=error
 
       - name: Build graphical application
-        run: cargo build --release --locked -p cfx-audio
+        run: cargo build --release --locked -p cfx-audio -p cfx-applet-cosmic
 
       - name: Stage application
         run: |
@@ -349,6 +361,98 @@ jobs:
           name: cfx-audio-rpm-x86_64
           path: |
             dist/*.rpm
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  package-appimage:
+    name: AppImage package (experimental)
+    needs: [package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    continue-on-error: true
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Download application staging
+        uses: actions/download-artifact@v4
+        with:
+          name: cfx-audio-appdir-amd64
+          path: staging
+
+      - name: Extract application staging
+        run: |
+          mkdir -p AppStage
+          tar -xzf staging/cfx-appdir.tar.gz -C AppStage
+
+      - name: Install packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            desktop-file-utils \
+            file \
+            patchelf \
+            libpipewire-0.3-dev \
+            libsystemd-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libdbus-1-dev
+
+      - name: Download pinned linuxdeploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="1-alpha-20251107-1"
+          ASSET="linuxdeploy-x86_64.AppImage"
+
+          DIGEST="$(gh api "repos/linuxdeploy/linuxdeploy/releases/tags/$TAG" \
+            --jq ".assets[] | select(.name == \"$ASSET\") | .digest")"
+
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+
+          curl --fail --location --retry 3 \
+            "https://github.com/linuxdeploy/linuxdeploy/releases/download/$TAG/$ASSET" \
+            -o "$ASSET"
+
+          echo "${DIGEST#sha256:}  $ASSET" | sha256sum --check
+          chmod +x "$ASSET"
+
+      - name: Generate experimental AppImage
+        run: |
+          VERSION="$(python3 packaging/package-version.py semver)"
+
+          ./packaging/appimage/build-appimage.sh \
+            AppStage \
+            "$VERSION" \
+            ./linuxdeploy-x86_64.AppImage
+
+      - name: Verify AppImage payload
+        run: |
+          IMAGE="$(find dist -maxdepth 1 -name '*.AppImage' -print -quit)"
+          test -n "$IMAGE"
+
+          "$IMAGE" --appimage-extract >/dev/null
+
+          test -x squashfs-root/AppRun
+          test -x squashfs-root/usr/bin/cfx-audio
+          test -x squashfs-root/usr/bin/cafx_audio_runner
+          test -x squashfs-root/usr/bin/cfx-audio-cli
+
+          cd dist
+          sha256sum *.AppImage > SHA256SUMS
+
+      - name: Upload experimental AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: cfx-audio-appimage-x86_64
+          path: |
+            dist/*.AppImage
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14

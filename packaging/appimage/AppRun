@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+
+export PATH="$HERE/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export XDG_DATA_DIRS="$HERE/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export CFX_FACTORY_PRESET_DIR="$HERE/usr/share/cfx-audio/presets/factory"
+
+case "${1:-}" in
+    --engine)
+        shift
+        exec "$HERE/usr/bin/cafx_audio_runner" "$@"
+        ;;
+
+    --cli)
+        shift
+        exec "$HERE/usr/bin/cfx-audio-cli" "$@"
+        ;;
+
+    *)
+        exec "$HERE/usr/bin/cfx-audio" "$@"
+        ;;
+esac

@@ -22,6 +22,7 @@ dpkg --validate-version "$VERSION"
 
 for binary in \
     usr/bin/cfx-audio \
+    usr/bin/cfx-applet-cosmic \
     usr/bin/cfx-audio-cli \
     usr/libexec/cfx-audio/cafx_audio_runner
 do
@@ -56,6 +57,7 @@ SHLIBS="$(
 
     dpkg-shlibdeps -O \
         -e"$PKG/usr/bin/cfx-audio" \
+        -e"$PKG/usr/bin/cfx-applet-cosmic" \
         -e"$PKG/usr/bin/cfx-audio-cli" \
         -e"$PKG/usr/libexec/cfx-audio/cafx_audio_runner" |
         sed -n 's/^shlibs:Depends=//p'

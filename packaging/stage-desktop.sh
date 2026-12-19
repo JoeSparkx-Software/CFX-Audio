@@ -50,6 +50,21 @@ do
         "$ICON_DEST/scalable/actions/$(basename "$icon")"
 done
 
+# Native COSMIC applet
+APPLET_ID="$APP_ID.Applet"
+
+install -Dm755 \
+    "$ROOT/target/release/cfx-applet-cosmic" \
+    "$STAGE/usr/bin/cfx-applet-cosmic"
+
+install -Dm644 \
+    "$ROOT/packaging/desktop/$APPLET_ID.desktop" \
+    "$STAGE/usr/share/applications/$APPLET_ID.desktop"
+
+install -Dm644 \
+    "$ROOT/assets/icons/cfx-audio-symbolic.svg" \
+    "$STAGE/usr/share/icons/hicolor/scalable/apps/cfx-audio-symbolic.svg"
+
 # Installed systemd user service
 UNIT="$STAGE/usr/lib/systemd/user/cfx-audio.service"
 

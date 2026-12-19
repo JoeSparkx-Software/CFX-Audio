@@ -14,6 +14,7 @@
 #include <chrono>
 #include <csignal>
 #include <filesystem>
+#include <cstdlib>
 #include <iostream>
 #include <thread>
 #include <cerrno>
@@ -249,9 +250,17 @@ int main(int argc, char** argv)
 
         cfx_audio::PresetCatalog catalog;
 
+        const char* presetDirOverride =
+            std::getenv("CFX_FACTORY_PRESET_DIR");
+
+        const std::filesystem::path factoryPresetDir =
+            presetDirOverride && presetDirOverride[0] != '\0'
+                ? presetDirOverride
+                : CAFX_FACTORY_PRESET_DIR;
+
         if (!catalog.scan(
                 engine,
-                CAFX_FACTORY_PRESET_DIR,
+                factoryPresetDir,
                 true))
         {
             throw std::runtime_error(
