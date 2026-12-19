@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=CFX Audio
+Comment=System-wide audio enhancement controls
+Type=Application
+Exec=cfx-applet-cosmic
+Icon=cfx-audio-symbolic
+Terminal=false
+Categories=COSMIC;Audio;
+Keywords=COSMIC;Audio;CFX;Sound;
+NoDisplay=true
+StartupNotify=true
+X-CosmicApplet=true
+X-CosmicHoverPopup=Auto

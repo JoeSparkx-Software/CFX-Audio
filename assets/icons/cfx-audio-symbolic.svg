@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="128"
+     height="128"
+     viewBox="0 0 128 128">
+
+    <path d="M103 25 A51 51 0 1 0 103 103"
+          fill="none"
+          stroke="#BEBEBE"
+          stroke-width="9"
+          stroke-linecap="round"/>
+
+    <path d="M44 43 H69 M44 43 V86 M44 63 H65"
+          fill="none"
+          stroke="#BEBEBE"
+          stroke-width="7"
+          stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <path d="M77 43 L106 86 M106 43 L77 86"
+          fill="none"
+          stroke="#BEBEBE"
+          stroke-width="7"
+          stroke-linecap="round"/>
+</svg>

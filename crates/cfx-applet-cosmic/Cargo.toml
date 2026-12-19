@@ -1,0 +1,12 @@
+[package]
+name = "cfx-applet-cosmic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+cfx-applet-core = { path = "../cfx-applet-core" }
+libcosmic = { workspace = true, features = ["applet"] }
+tokio.workspace = true
