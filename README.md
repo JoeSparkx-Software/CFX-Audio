@@ -109,10 +109,27 @@ from the Linux community is particularly welcome.
 | Ubuntu / GNOME | Successfully tested |
 | Kubuntu / KDE Plasma | Successfully tested following icon compatibility fixes |
 | Fedora / KDE Plasma | Successfully tested |
-| Linux Mint / Cinnamon | Known mouse interaction issue in an X11 virtual machine |
+| Linux Mint / Cinnamon (X11) | Physical hardware: mouse and controls work; legacy Radeon rendering issue resolved with OpenGL override; taskbar icon issue remains in alpha.2 |
 
-Testing across additional hardware and distributions is ongoing.
-The Cinnamon issue has not yet been confirmed on physical hardware.
+Testing across additional hardware and distributions is ongoing. A mouse interaction issue was previously observed in an X11 virtual machine, but was not reproduced on the physical Mint 22.3 laptop. Wayland on Mint has not yet been verified.
+
+### Legacy graphics troubleshooting
+
+On a physical Linux Mint 22.3 Cinnamon/X11 laptop using AMD Radeon R4/R5 graphics and the legacy `radeon` kernel driver, Vulkan was exposed through CPU rendering only. Alpha.2 displayed graphical corruption despite working mouse controls. Closing the GUI and using the OpenGL backend resolved the rendering problem:
+
+```bash
+WGPU_BACKEND=gl cfx-audio
+```
+
+This is a temporary per-launch override; no graphics-driver changes or reboot are needed. It does not change the background audio engine. If the Cinnamon taskbar shows a generic icon, that is a separate known issue in alpha.2. The X11 window class reported on the affected laptop is `cfx-audio`.
+
+If reporting a graphics issue, include your distribution, session type and graphics details:
+
+```bash
+cat /etc/os-release; echo "$XDG_SESSION_TYPE"; inxi -Gxx
+```
+
+The `inxi` utility may need to be installed on other distributions.
 
 ### Planned development
 

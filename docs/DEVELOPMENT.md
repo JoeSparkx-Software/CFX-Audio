@@ -40,6 +40,16 @@ Launch the graphical interface:
 The GUI connects to an existing engine or attempts to start its
 configured user service.
 
+### Graphics compatibility
+
+To select OpenGL explicitly during development:
+
+    WGPU_BACKEND=gl cargo run -p cfx-audio
+
+For an installed release, use `WGPU_BACKEND=gl cfx-audio`. For Vulkan testing use `WGPU_BACKEND=vulkan`, provided it is supported on the test system.
+
+When reporting X11 window icon problems, use `xprop WM_CLASS` and click the CFX Audio window. On the physical Mint 22.3 Cinnamon test machine, both fields were `cfx-audio`. The desktop launcher identifier and the X11 class are separate values.
+
 ## Manual engine testing
 
 If the background service is already running, stop it before

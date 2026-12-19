@@ -9,6 +9,14 @@ During development, the CLI executable is:
 
 The graphical interface is a separate Rust application.
 
+## Graphical application rendering
+
+For graphical corruption on older hardware, close the GUI and launch it from a terminal with:
+
+    WGPU_BACKEND=gl cfx-audio
+
+This selects OpenGL for the graphical application only. It does not change the audio engine or permanently set the environment variable.
+
 ## Status and monitoring
 
     ./build-native/cfx-audio --status
