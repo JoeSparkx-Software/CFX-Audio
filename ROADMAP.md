@@ -50,6 +50,21 @@
 - Shared engine control protocol
 - Support for optional community-developed desktop integrations
 
+## Post-applet compatibility and appearance polish
+
+- [ ] Capability-based automatic graphics backend selection (prefer hardware Vulkan, use hardware OpenGL when more suitable)
+- [ ] Renderer preference in Appearance settings: Automatic, Vulkan or OpenGL; apply on GUI restart without stopping the audio engine
+- [ ] Selectable application themes and built-in colour schemes
+- [ ] Explore custom accent colours and additional theme presets
+- [ ] Check contrast, readability and accessibility across themes and supported desktops
+- [ ] Refine visual consistency and desktop integration based on community feedback
+
+## Future integrations (exploratory)
+
+- [ ] Review FxSound's Model Context Protocol (MCP) functionality and assess its suitability for CFX Audio on Linux
+- [ ] Consider optional, explicitly enabled local MCP integration through the existing engine control interface, with a narrowly scoped set of audio controls and a security review
+- [ ] Evaluate compatibility, licensing and maintenance implications before committing to implementation
+
 ## Future distribution
 
 - Additional conventional package formats
