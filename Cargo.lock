@@ -703,6 +703,7 @@ name = "cfx-applet-core"
 version = "0.1.0-alpha.3"
 dependencies = [
  "cfx-audio-core",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

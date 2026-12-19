@@ -60,3 +60,6 @@ impl AppletController {
         }
     }
 }
+
+pub mod volume;
+pub use volume::{SystemVolume, VolumeError, VolumeState};
