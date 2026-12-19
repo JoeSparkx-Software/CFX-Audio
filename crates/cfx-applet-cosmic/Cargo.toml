@@ -7,6 +7,8 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+cfx-ui-theme = { path = "../cfx-ui-theme" }
 cfx-applet-core = { path = "../cfx-applet-core" }
-libcosmic = { workspace = true, features = ["applet"] }
+libcosmic = { workspace = true, features = ["applet", "applet-token"] }
 tokio.workspace = true
+cosmic-launch = { git = "https://github.com/pop-os/libcosmic.git", rev = "b3ce212e93c56e12686626cbf28c9b8a845be7e0", default-features = false, features = ["tokio"] }

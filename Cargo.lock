@@ -717,6 +717,8 @@ name = "cfx-applet-cosmic"
 version = "0.1.0-alpha.3"
 dependencies = [
  "cfx-applet-core",
+ "cfx-ui-theme",
+ "cosmic-launch",
  "libcosmic",
  "tokio",
 ]
@@ -726,6 +728,7 @@ name = "cfx-audio"
 version = "0.1.0-alpha.3"
 dependencies = [
  "cfx-audio-core",
+ "cfx-ui-theme",
  "libcosmic",
  "reqwest",
  "semver",
@@ -742,6 +745,13 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "cfx-ui-theme"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "libcosmic",
 ]
 
 [[package]]

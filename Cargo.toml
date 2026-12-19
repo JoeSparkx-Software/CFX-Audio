@@ -3,6 +3,7 @@ resolver = "3"
 
 members = [
     "crates/audio-core",
+    "crates/cfx-ui-theme",
     "crates/cfx-applet-core",
     "crates/cfx-applet-cosmic",
     "crates/cfx-audio",

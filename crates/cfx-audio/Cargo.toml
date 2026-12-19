@@ -7,6 +7,7 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+cfx-ui-theme = { path = "../cfx-ui-theme" }
 cfx-audio-core = { path = "../audio-core" }
 libcosmic.workspace = true
 tokio.workspace = true

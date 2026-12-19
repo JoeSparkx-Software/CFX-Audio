@@ -16,7 +16,7 @@ pub enum VolumeError {
     #[error("Invalid volume response")]
     InvalidResponse,
 
-    #[error("Volume must be between 0 and 100 percent")]
+    #[error("Volume must be between 0 and 150 percent")]
     InvalidVolume,
 }
 
@@ -34,13 +34,15 @@ pub struct VolumeState {
 pub struct SystemVolume;
 
 impl SystemVolume {
+    pub const MAX_PERCENT: u8 = 150;
+
     pub fn read() -> Result<VolumeState, VolumeError> {
         let output = Self::run(&["get-volume", DEFAULT_SINK])?;
         Self::parse(&output)
     }
 
     pub fn set_percent(percent: u8) -> Result<(), VolumeError> {
-        if percent > 100 {
+        if percent > Self::MAX_PERCENT {
             return Err(VolumeError::InvalidVolume);
         }
 
@@ -141,9 +143,9 @@ mod tests {
     }
 
     #[test]
-    fn rejects_unsafe_volume_setting() {
+    fn rejects_out_of_range_volume() {
         assert!(matches!(
-            SystemVolume::set_percent(101),
+            SystemVolume::set_percent(151),
             Err(VolumeError::InvalidVolume)
         ));
     }
