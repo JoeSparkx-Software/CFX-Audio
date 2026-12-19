@@ -97,7 +97,10 @@ Inspect logs:
 | linux | Linux audio backend and native build system |
 | native | CFX engine, IPC, tools and control implementation |
 | crates/audio-core | Rust engine client and shared models |
-| crates/cfx-audio | Graphical interface |
+| crates/cfx-audio | Main graphical interface |
+| crates/cfx-ui-theme | Shared CFX graphical design and styling |
+| crates/cfx-applet-core | Desktop-independent applet controls |
+| crates/cfx-applet-cosmic | Native COSMIC panel applet |
 | tests/native | Native automated tests |
 | packaging | Packaging and service definitions |
 | assets | Presets, icons and branding |
@@ -118,6 +121,28 @@ Files include:
 - updates.json — update checking preferences
 
 Back up these files before manually editing or removing them.
+
+## Desktop applet development
+
+The native COSMIC applet uses the same pinned libcosmic revision
+as the main graphical application.
+
+    cargo check -p cfx-applet-cosmic
+    cargo test -p cfx-applet-core
+    cargo build --release --locked -p cfx-applet-cosmic
+
+See [APPLET_DEVELOPMENT.md](APPLET_DEVELOPMENT.md) for the
+development installation procedure and architecture.
+
+## Packaging
+
+The common staging script assembles the native engine, CLI,
+main GUI, COSMIC applet, service files, icons and documentation.
+
+GitHub Actions includes DEB, RPM, Arch Linux and experimental
+AppImage packaging jobs.
+
+See [PACKAGING.md](PACKAGING.md) for package-specific behaviour.
 
 ## Command-line interface
 

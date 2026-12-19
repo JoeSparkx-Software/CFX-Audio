@@ -40,17 +40,42 @@
 - Community bug reports and feedback
 - Improved installation documentation
 
-## Desktop applet project
+## Alpha 4: Native COSMIC applet
 
-- Native COSMIC panel applet
-- Compact popup controls
-- Enhancement power control
-- Preset selection
-- Physical audio output selection
-- Open main application
-- Optional enablement through settings
-- Shared engine control protocol
-- Support for optional community-developed desktop integrations
+- [x] Desktop-independent applet controller
+- [x] Native Rust/libcosmic panel applet
+- [x] Native panel-anchored popup
+- [x] Symbolic CFX Audio panel icon
+- [x] Shared CFX graphical theme
+- [x] Enhancement power control
+- [x] System volume and mute controls
+- [x] Volume range up to 150%
+- [x] Factory and custom preset selection
+- [x] Physical audio output selection
+- [x] Main application launch action
+- [x] About information
+- [x] Integration into native package staging
+- [ ] Applet management through main application settings
+- [ ] Persistent enablement and removal testing
+- [ ] Final packaged installation and upgrade testing
+- [ ] Wider physical desktop testing
+
+COSMIC is the officially maintained native applet target.
+Other desktop environments may be supported through optional
+community-developed integrations using the shared applet infrastructure.
+
+## Alpha 4: Distribution expansion
+
+- [x] Debian package CI
+- [x] Fedora RPM package CI
+- [x] Experimental AppImage build infrastructure
+- [x] Relocatable factory preset discovery
+- [x] Portable engine lifecycle infrastructure
+- [x] Arch Linux x86_64 package build infrastructure
+- [ ] Validate Arch Linux desktop compatibility
+- [ ] Validate AppImage on a clean system
+- [ ] Verify installation, upgrade, removal and audio restoration
+- [ ] Complete Alpha 4 release preparation
 
 ## Post-applet compatibility and appearance polish
 
@@ -78,10 +103,32 @@
 
 This is a long-term research direction, not a commitment to replace the existing engine. FxSound remains the established DSP foundation while compatibility, usability and desktop integration mature.
 
-## Future distribution
+## Distribution strategy
 
-- Additional conventional package formats
-- Flatpak packaging after wider stability testing
+CFX Audio prioritises native system integration and reliable
+system-wide audio processing.
+
+| Format | Direction |
+| --- | --- |
+| DEB (x86_64) | Official native package |
+| RPM (x86_64) | Official native package |
+| Arch Linux (x86_64) | Native package under development |
+| AppImage (x86_64) | Experimental portable distribution |
+| Flatpak | Not currently planned |
+| ARM64/AArch64 | Community-led development and hardware testing |
+
+Flatpak is not an active development target because of the additional
+complexities surrounding sandboxed system audio, persistent services
+and native desktop applet integration. Community-maintained solutions
+may be considered in the future.
+
+ARM64 support requires physical hardware testing and DSP validation
+before it can be considered a supported architecture.
+
+Future work includes:
+
+- Additional conventional package formats where justified
+- Potential Arch User Repository contribution
 - Project website and release documentation
 - Community contribution and maintainer workflows
 

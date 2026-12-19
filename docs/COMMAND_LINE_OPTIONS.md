@@ -9,6 +9,20 @@ During development, the CLI executable is:
 
 The graphical interface is a separate Rust application.
 
+After installation through a native package, the CLI is available as:
+
+    cfx-audio-cli --status
+
+The experimental AppImage provides CLI access through its entry point:
+
+    ./CFX-Audio.AppImage --cli --status
+
+Replace the example filename with the actual downloaded AppImage.
+
+The AppImage can also launch its bundled engine through `--engine`.
+Do not start a second manual engine while a CFX engine is active.
+Portable lifecycle and clean-system compatibility remain experimental.
+
 ## Graphical application rendering
 
 For graphical corruption on older hardware, close the GUI and launch it from a terminal with:

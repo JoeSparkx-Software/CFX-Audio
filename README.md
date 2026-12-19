@@ -74,6 +74,22 @@ CFX Audio would not have been possible without the open-source FxSound DSP engin
 - Optional startup at login
 - Configurable visualizer refresh and reduced motion mode
 - Stable and preview update channels
+- Native COSMIC panel applet (Alpha 4 development)
+- Shared CFX branding between the main interface and applet
+
+### Native COSMIC applet
+
+The optional native applet provides:
+
+- Enhancement enable/disable control
+- System volume and mute controls
+- Physical output device selection
+- Factory and custom preset selection
+- Main application launch
+- About information
+
+The applet communicates with the existing background engine.
+It does not create a separate DSP processing instance.
 
 ## How it works
 
@@ -85,14 +101,19 @@ flowchart LR
     B --> C[DSP processing]
     C --> D[Physical audio output]
     E[Rust GUI] <-->|Local IPC| C
-    F[Future desktop applets] <-.-> C
+    F[COSMIC applet] <-->|Shared engine client| C
 ```
 
 Closing the graphical interface does not stop audio processing. The interface can be reopened whenever sound settings need to be adjusted.
 
 ## Development status
 
-**Version: 0.1.0-alpha.3 — Public Alpha**
+**Current public release: 0.1.0-alpha.3 — Public Alpha**
+
+**Alpha 4 is under development**, including the native COSMIC applet,
+expanded packaging infrastructure and shared graphical theme.
+
+Development CI artifacts are not equivalent to approved public releases.
 
 CFX Audio is undergoing community testing. The core audio engine,
 graphical interface, presets, equalizer and system audio integration
@@ -141,16 +162,34 @@ The `inxi` utility may need to be installed on other distributions.
 
 - Community alpha and beta testing
 - Extended audio stability and hardware compatibility testing
-- Optional native COSMIC panel applet
-- Optional applets for additional desktop environments
-- Additional distribution formats
-- Flatpak distribution once the application is sufficiently mature
+- Complete native COSMIC applet management and lifecycle testing
+- Optional community-developed applets for other desktop environments
+- Arch Linux package validation
+- Experimental AppImage testing
+- Continued renderer compatibility and appearance improvements
+
+Flatpak is not currently planned. ARM64 development is welcome
+where community contributors can provide suitable hardware testing.
+
+See the [project roadmap](ROADMAP.md) for further details.
 
 ## Installation
 
 Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases).
 
-The initial alpha provides native 64-bit x86 packages.
+Official Alpha 3 releases provide native 64-bit x86 packages.
+
+| Distribution format | Status |
+| --- | --- |
+| DEB | Official native package |
+| RPM | Official native package |
+| Arch Linux package | Alpha 4 development |
+| AppImage | Experimental Alpha 4 CI output |
+
+All current build targets use x86_64.
+
+See [packaging documentation](docs/PACKAGING.md) for development
+artifacts, portable-mode limitations and additional formats.
 
 ### Ubuntu, Pop!_OS and compatible Debian-based distributions
 
@@ -316,7 +355,10 @@ CFX Audio originates from the open-source FxSound project, but is not a direct r
 - Appearance and accessibility settings
 - GitHub release update management
 - Automated native and Rust testing
-- Planned desktop applet integrations
+- Native COSMIC applet implementation
+- Desktop-independent applet controller
+- Shared graphical theme
+- Arch and experimental AppImage packaging infrastructure
 
 CFX Audio builds upon its upstream foundations while providing a separately developed Linux application and user experience. It is an independent open-source project and is not the official Windows FxSound application.
 

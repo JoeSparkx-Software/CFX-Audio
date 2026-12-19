@@ -25,7 +25,7 @@ The project separates maintainer development from external contributions to keep
 
 Community pull requests should target the `contributions` branch once it has been established. Do not target `main` or `develop` directly unless specifically requested by a project maintainer.
 
-During the initial pre-alpha development period, please open an issue to discuss proposed changes if the contributions branch is not yet available.
+For substantial changes, open an issue to discuss the proposal before beginning implementation.
 
 ## Release integration
 
@@ -47,17 +47,33 @@ Keep pull requests focused on a single feature, improvement or bug fix wherever 
 
 ## Desktop applets
 
-COSMIC is the initial desktop integration priority. Contributions supporting other desktop environments are welcome.
+COSMIC is the officially maintained native applet target. Contributions supporting other desktop environments are welcome.
 
 Desktop-specific applets should:
 
 - Remain optional
-- Communicate through the shared engine control interface
+- Reuse `cfx-applet-core` and the shared engine control interface
+- Reuse `cfx-ui-theme` where appropriate
+- Perform IPC and system audio operations off the UI thread
 - Avoid duplicating the DSP engine
 - Avoid dependencies between unrelated desktop integrations
 - Preserve normal functionality when an applet is unavailable
 
 The graphical interface and background audio engine must remain independently usable.
+
+See [APPLET_DEVELOPMENT.md](docs/APPLET_DEVELOPMENT.md)
+for implementation guidance.
+
+## Distribution and architecture contributions
+
+Native DEB, RPM and Arch Linux packaging are project priorities.
+AppImage is experimental.
+
+Flatpak is not currently planned as a maintainer-led integration.
+
+Community proposals for additional package formats and processor
+architectures are welcome. ARM64 contributions should include real
+hardware testing, particularly of DSP behaviour and audio stability.
 
 ## Audio engine changes
 
