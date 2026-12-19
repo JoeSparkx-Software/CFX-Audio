@@ -456,3 +456,181 @@ jobs:
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+  package-arch:
+    name: Arch Linux package (x86_64)
+    needs: [native, rust]
+    if: >-
+      github.event_name != 'pull_request' &&
+      (
+        github.event_name == 'workflow_dispatch' ||
+        github.ref == 'refs/heads/develop' ||
+        startsWith(github.ref, 'refs/heads/release/')
+      )
+    runs-on: ubuntu-24.04
+    container:
+      image: archlinux:base-devel
+    timeout-minutes: 60
+    continue-on-error: true
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+
+    steps:
+      - name: Install Arch build dependencies
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git \
+            ca-certificates \
+            base-devel \
+            cmake \
+            ninja \
+            pkgconf \
+            python \
+            rust \
+            gettext \
+            pipewire \
+            libpipewire \
+            wireplumber \
+            systemd \
+            systemd-libs \
+            nlohmann-json \
+            wayland \
+            libxkbcommon \
+            libxkbcommon-x11 \
+            libx11 \
+            libxi \
+            libxcursor \
+            libxrandr \
+            fontconfig \
+            freetype2 \
+            dbus \
+            desktop-file-utils \
+            namcap
+
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Create unprivileged build user
+        run: |
+          useradd -m -s /bin/bash cfxbuild
+          chown -R cfxbuild:cfxbuild "$GITHUB_WORKSPACE"
+
+      - name: Check toolchain
+        run: |
+          rustc --version
+          cargo --version
+          cmake --version
+          makepkg --version
+
+      - name: Build native release
+        run: |
+          runuser -u cfxbuild -- bash -c '
+            set -euo pipefail
+
+            cmake -S linux -B build-package-native \
+              -G Ninja \
+              -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_INSTALL_PREFIX=/usr \
+              -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+              -DCAFX_FACTORY_PRESET_DIR=/usr/share/cfx-audio/presets/factory
+
+            cmake --build build-package-native --parallel 2
+
+            ctest --test-dir build-package-native \
+              --output-on-failure \
+              --no-tests=error
+          '
+
+      - name: Build graphical application and applet
+        run: |
+          runuser -u cfxbuild -- \
+            cargo build --release --locked \
+              -p cfx-audio \
+              -p cfx-applet-cosmic
+
+      - name: Stage application
+        run: |
+          runuser -u cfxbuild -- bash -c '
+            set -euo pipefail
+
+            STAGE="$GITHUB_WORKSPACE/arch-stage"
+
+            mkdir -p "$STAGE"
+
+            DESTDIR="$STAGE" cmake --install build-package-native
+
+            ./packaging/stage-desktop.sh "$STAGE"
+
+            desktop-file-validate \
+              "$STAGE/usr/share/applications/"*.desktop
+          '
+
+      - name: Generate Arch package
+        run: |
+          VERSION="$(python3 packaging/package-version.py semver |
+            sed -E 's/-(alpha|beta|rc)\./\1/')"
+
+          RELEASE=1
+
+          if [[ "$GITHUB_REF" != refs/heads/release/* ]]; then
+            RELEASE="1.$GITHUB_RUN_NUMBER"
+          fi
+
+          runuser -u cfxbuild -- env \
+            CFX_STAGE="$GITHUB_WORKSPACE/arch-stage" \
+            CFX_ARCH_VERSION="$VERSION" \
+            CFX_ARCH_RELEASE="$RELEASE" \
+            bash -c '
+              set -euo pipefail
+              cd packaging/arch
+              makepkg --noconfirm --clean
+            '
+
+          mkdir -p dist
+
+          cp packaging/arch/*.pkg.tar.zst dist/
+
+      - name: Verify Arch package
+        run: |
+          PACKAGE="$(find dist -maxdepth 1 \
+            -name '*.pkg.tar.zst' -print -quit)"
+
+          test -n "$PACKAGE"
+
+          pacman -Qip "$PACKAGE"
+          pacman -Qlp "$PACKAGE"
+
+          namcap "$PACKAGE" || true
+
+          pacman -U --noconfirm "$PACKAGE"
+
+          pacman -Q cfx-audio
+
+          test -x /usr/bin/cfx-audio
+          test -x /usr/bin/cfx-applet-cosmic
+          test -x /usr/bin/cfx-audio-cli
+          test -x /usr/libexec/cfx-audio/cafx_audio_runner
+
+          test -f /usr/lib/systemd/user/cfx-audio.service
+
+          cd dist
+          sha256sum *.pkg.tar.zst > SHA256SUMS
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v7
+        with:
+          name: cfx-audio-arch-x86_64
+          path: |
+            dist/*.pkg.tar.zst
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

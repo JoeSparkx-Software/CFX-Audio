@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Maintainer: JoeSparkx Software
+
+pkgname=cfx-audio
+pkgver="${CFX_ARCH_VERSION:-0.1.0alpha3}"
+pkgrel="${CFX_ARCH_RELEASE:-1}"
+pkgdesc="System-wide audio enhancement for Linux"
+
+arch=('x86_64')
+url="https://github.com/JoeSparkx-Software/CFX-Audio"
+license=('AGPL-3.0-or-later')
+
+depends=(
+    glibc
+    gcc-libs
+    pipewire
+    libpipewire
+    wireplumber
+    systemd
+    systemd-libs
+    wayland
+    libxkbcommon
+    libxkbcommon-x11
+    libx11
+    libxi
+    libxcursor
+    libxrandr
+    fontconfig
+    freetype2
+    dbus
+)
+
+optdepends=(
+    'pipewire-pulse: PulseAudio compatibility'
+    'vulkan-icd-loader: Vulkan rendering support'
+    'libglvnd: OpenGL rendering support'
+    'xdg-desktop-portal: Desktop portal integration'
+)
+
+conflicts=('cosmic-audio-fx')
+
+options=('!debug' '!strip')
+
+package() {
+    : "${CFX_STAGE:?Application staging directory is required}"
+
+    cp -a "$CFX_STAGE/." "$pkgdir/"
+    chown -R root:root "$pkgdir"
+}
