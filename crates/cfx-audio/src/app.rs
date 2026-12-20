@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 use crate::appearance::Appearance;
+use crate::applet_management::{self, AppletOperation, AppletState};
 use crate::message::{EngineAction, Message, PresetAction, SettingsPage, Snapshot};
 use crate::spectrum::SpectrumState;
 use crate::update_preferences::UpdatePreferences;
@@ -50,6 +51,7 @@ pub struct App {
     pub effect_values: [f32; 5],
     pub spectrum: SpectrumState,
     pub appearance: Appearance,
+    pub compatibility_notice: bool,
     pub appearance_busy: bool,
     pub appearance_locked: bool,
     pub appearance_error: Option<String>,
@@ -76,6 +78,11 @@ pub struct App {
     pub login_busy: bool,
     pub login_error: Option<String>,
     pub settings_page: SettingsPage,
+    pub applets: Option<AppletState>,
+    pub applets_busy: bool,
+    pub applets_error: Option<String>,
+    pub applet_panel: Option<String>,
+    pub applet_provider: Option<String>,
 
     pub preset_name: String,
     pub preset_confirmation: Option<PresetAction>,
@@ -103,7 +110,7 @@ impl cosmic::Application for App {
 
     fn header_start(&self) -> Vec<Element<'_, Message>> {
         let logo = cosmic::widget::icon::from_svg_bytes(
-            include_bytes!("../../../assets/icons/cfx-audio.svg").as_slice(),
+            self.appearance.color_theme.logo_svg().into_bytes(),
         );
 
         vec![cosmic::widget::icon(logo).size(28).into()]
@@ -144,6 +151,7 @@ impl cosmic::Application for App {
             effect_values: [0.0; 5],
             spectrum: SpectrumState::default(),
             appearance,
+            compatibility_notice: crate::renderer::compatibility_notice(),
             appearance_busy: false,
             appearance_locked,
             update_preferences,
@@ -167,6 +175,11 @@ impl cosmic::Application for App {
             login_busy: false,
             login_error: None,
             settings_page: SettingsPage::General,
+            applets: None,
+            applets_busy: false,
+            applets_error: None,
+            applet_panel: None,
+            applet_provider: None,
             preset_name: String::new(),
             preset_confirmation: None,
             preset_working: false,
@@ -183,10 +196,10 @@ impl cosmic::Application for App {
             last_refresh: Instant::now(),
         };
 
-        app.set_header_title("CFX Audio".into());
+        app.set_header_title("CFX Audio Control Centre".into());
 
         let title_task = if let Some(id) = app.core.main_window_id() {
-            app.set_window_title("CFX Audio".into(), id)
+            app.set_window_title("CFX Audio Control Centre".into(), id)
         } else {
             Task::none()
         };
@@ -362,9 +375,26 @@ impl cosmic::Application for App {
                 }
             }
 
+            Message::SetColorTheme(color_theme) => {
+                let mut preferences = self.appearance;
+                preferences.color_theme = color_theme;
+                self.save_appearance(preferences)
+            }
+
             Message::SetVisualizer(enabled) => {
                 let mut preferences = self.appearance;
                 preferences.visualizer = enabled;
+                self.save_appearance(preferences)
+            }
+
+            Message::DismissCompatibilityNotice => {
+                self.compatibility_notice = false;
+                Task::none()
+            }
+
+            Message::SetRenderer(renderer) => {
+                let mut preferences = self.appearance;
+                preferences.renderer = renderer;
                 self.save_appearance(preferences)
             }
 
@@ -381,9 +411,17 @@ impl cosmic::Application for App {
 
                 match result {
                     Ok(preferences) => {
+                        let theme_changed = self.appearance.color_theme != preferences.color_theme;
+
                         self.appearance = preferences;
                         self.appearance_error = None;
                         self.spectrum.clear();
+
+                        if theme_changed {
+                            return cosmic::command::set_theme(crate::theme::application_theme(
+                                self.appearance.color_theme,
+                            ));
+                        }
                     }
 
                     Err(error) => {
@@ -611,6 +649,75 @@ impl cosmic::Application for App {
                 }
             }
 
+            Message::RefreshApplets => self.manage_applets(AppletOperation::Refresh),
+
+            Message::StartApplet => match self.applet_panel.clone() {
+                Some(panel) => self.manage_applets(AppletOperation::Start(panel)),
+                None => Task::none(),
+            },
+
+            Message::StopApplet => self.manage_applets(AppletOperation::Stop),
+
+            Message::AppletProviderSelected(id) => {
+                if !self.applets_busy
+                    && self.applets.as_ref().is_some_and(|state| {
+                        state.providers.iter().any(|provider| provider.id == id)
+                    })
+                {
+                    self.applet_provider = Some(id);
+                }
+
+                Task::none()
+            }
+
+            Message::AppletPanelSelected(panel) => {
+                self.applet_panel = Some(panel);
+                Task::none()
+            }
+
+            Message::AppletsLoaded(result) => {
+                self.applets_busy = false;
+
+                match result {
+                    Ok(state) => {
+                        if !self
+                            .applet_panel
+                            .as_ref()
+                            .is_some_and(|name| state.panels.contains(name))
+                        {
+                            self.applet_panel = state
+                                .registered
+                                .first()
+                                .or_else(|| state.panels.first())
+                                .cloned();
+                        }
+
+                        if !self.applet_provider.as_ref().is_some_and(|id| {
+                            state.providers.iter().any(|provider| &provider.id == id)
+                        }) {
+                            self.applet_provider = state
+                                .providers
+                                .iter()
+                                .find(|provider| {
+                                    provider.installed
+                                        && provider.compatible(&state.desktop, &state.session)
+                                })
+                                .or_else(|| state.providers.first())
+                                .map(|provider| provider.id.clone());
+                        }
+
+                        self.applets = Some(state);
+                        self.applets_error = None;
+                    }
+                    Err(error) => {
+                        self.applets = None;
+                        self.applets_error = Some(error);
+                    }
+                }
+
+                Task::none()
+            }
+
             Message::OpenSettings => {
                 self.settings_open = true;
                 self.spectrum.clear();
@@ -657,10 +764,10 @@ impl cosmic::Application for App {
                 self.preset_confirmation = None;
                 self.settings_page = page;
 
-                if page == SettingsPage::General {
-                    self.load_login_preference(None)
-                } else {
-                    Task::none()
+                match page {
+                    SettingsPage::General => self.load_login_preference(None),
+                    SettingsPage::Applets => self.manage_applets(AppletOperation::Refresh),
+                    _ => Task::none(),
                 }
             }
 
@@ -815,6 +922,25 @@ impl cosmic::Application for App {
         }
     }
 
+    fn dialog(&self) -> Option<Element<'_, Message>> {
+        if !self.compatibility_notice {
+            return None;
+        }
+
+        Some(
+            cosmic::widget::dialog()
+                .title("Software compatibility mode activated")
+                .body(
+                    "CFX Audio has detected an X11 desktop session and automatically selected software OpenGL to improve graphical compatibility.\n\nYou can change this in Settings → Appearance → Graphics renderer. Restart the application to apply your selection.\n\nBackground audio processing is unaffected."
+                )
+                .primary_action(
+                    crate::theme::suggested_button("OK")
+                        .on_press(Message::DismissCompatibilityNotice),
+                )
+                .into()
+        )
+    }
+
     fn view(&self) -> Element<'_, Message> {
         views::main_view(self)
     }
@@ -896,6 +1022,31 @@ impl App {
         self.pending_preset_action = Some(action);
 
         self.tick()
+    }
+
+    fn manage_applets(&mut self, operation: AppletOperation) -> Task<Message> {
+        if !matches!(&operation, AppletOperation::Refresh)
+            && self.applet_provider.as_deref() != Some(applet_management::APPLET_ID)
+        {
+            return Task::none();
+        }
+
+        if self.applets_busy {
+            return Task::none();
+        }
+
+        self.applets_busy = true;
+        self.applets_error = None;
+
+        cosmic::iced::Task::perform(
+            async move {
+                tokio::task::spawn_blocking(move || applet_management::execute(operation))
+                    .await
+                    .map_err(|error| error.to_string())
+                    .and_then(|result| result)
+            },
+            |result| cosmic::Action::App(Message::AppletsLoaded(result)),
+        )
     }
 
     fn load_login_preference(&mut self, desired: Option<bool>) -> Task<Message> {

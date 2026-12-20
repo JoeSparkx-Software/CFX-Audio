@@ -1,165 +1,171 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::appearance::Appearance;
+use serde::{Deserialize, Serialize};
 use std::env;
-use std::ffi::OsStr;
-use std::fs;
 use std::os::unix::process::CommandExt;
-use std::path::Path;
 use std::process::Command;
 
-/// Use software OpenGL on systems whose DRM cards all use the legacy
-/// radeon driver. Hardware OpenGL also showed corruption on the Mint test laptop.
-/// Leave unknown, mixed and newer GPU configurations alone.
-fn uses_only_legacy_radeon(drm: &Path) -> bool {
-    let Ok(entries) = fs::read_dir(drm) else {
-        return false;
-    };
+const NOTICE: &str = "CFX_AUTO_X11_SOFTWARE";
 
-    let mut found_card = false;
-    for entry in entries {
-        let Ok(entry) = entry else {
-            return false;
-        };
-        let name = entry.file_name();
-        let Some(index) = name.to_str().and_then(|name| name.strip_prefix("card")) else {
-            continue;
-        };
-        if index.is_empty() || !index.bytes().all(|byte| byte.is_ascii_digit()) {
-            continue;
-        }
-
-        let Ok(driver) = fs::read_link(entry.path().join("device/driver")) else {
-            return false;
-        };
-        if driver.file_name() != Some(OsStr::new("radeon")) {
-            return false;
-        }
-        found_card = true;
-    }
-
-    found_card
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RendererMode {
+    #[default]
+    Automatic,
+    Vulkan,
+    OpenGl,
+    SoftwareOpenGl,
 }
 
-fn should_prefer_gl(explicit_backend: bool, drm: &Path) -> bool {
-    !explicit_backend && uses_only_legacy_radeon(drm)
-}
+impl RendererMode {
+    pub const ALL: [Self; 4] = [
+        Self::Automatic,
+        Self::Vulkan,
+        Self::OpenGl,
+        Self::SoftwareOpenGl,
+    ];
 
-fn set_gl_environment(command: &mut Command, explicit_software: bool) {
-    command.env("WGPU_BACKEND", "gl");
-    if !explicit_software {
-        command.env("LIBGL_ALWAYS_SOFTWARE", "1");
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Automatic => "Automatic (recommended)",
+            Self::Vulkan => "Vulkan",
+            Self::OpenGl => "OpenGL",
+            Self::SoftwareOpenGl => "Software OpenGL",
+        }
     }
 }
 
-/// Run before libcosmic initializes its renderer. Re-exec with a child
-/// environment instead of mutating the process environment (unsafe in Rust
-/// 2024). The explicit override prevents a second re-exec.
+fn is_x11() -> bool {
+    env::var("XDG_SESSION_TYPE").is_ok_and(|session| session.eq_ignore_ascii_case("x11"))
+}
+
+fn select_backend(
+    preference: RendererMode,
+    x11: bool,
+    explicit_backend: bool,
+) -> Option<RendererMode> {
+    if explicit_backend {
+        return None;
+    }
+
+    match preference {
+        RendererMode::Automatic if x11 => Some(RendererMode::SoftwareOpenGl),
+        RendererMode::Automatic => None,
+        mode => Some(mode),
+    }
+}
+
+pub fn compatibility_notice() -> bool {
+    is_x11()
+        && env::var(NOTICE).is_ok_and(|value| value == "1")
+        && env::var("WGPU_BACKEND").is_ok_and(|value| value == "gl")
+        && env::var("LIBGL_ALWAYS_SOFTWARE").is_ok_and(|value| value == "1")
+}
+
 pub fn configure_backend() {
-    if !should_prefer_gl(
-        env::var_os("WGPU_BACKEND").is_some(),
-        Path::new("/sys/class/drm"),
-    ) {
+    let preference = Appearance::path()
+        .and_then(|path| Appearance::load(&path))
+        .unwrap_or_default()
+        .renderer;
+
+    let x11 = is_x11();
+
+    let Some(mode) = select_backend(preference, x11, env::var_os("WGPU_BACKEND").is_some()) else {
         return;
-    }
+    };
 
     let executable = match env::current_exe() {
         Ok(executable) => executable,
         Err(error) => {
-            eprintln!("CFX Audio: unable to resolve executable for OpenGL: {error}");
+            eprintln!("CFX Audio: unable to resolve executable: {error}");
             return;
         }
     };
 
     let explicit_software = env::var_os("LIBGL_ALWAYS_SOFTWARE").is_some();
+
     let mut command = Command::new(executable);
+
     command.args(env::args_os().skip(1));
-    set_gl_environment(&mut command, explicit_software);
-    if explicit_software {
-        eprintln!(
-            "CFX Audio: legacy Radeon driver detected; selecting OpenGL with user software-rendering setting"
-        );
-    } else {
-        eprintln!("CFX Audio: legacy Radeon driver detected; selecting software OpenGL");
+    command.env_remove(NOTICE);
+
+    match mode {
+        RendererMode::Vulkan => {
+            command.env("WGPU_BACKEND", "vulkan");
+        }
+
+        RendererMode::OpenGl => {
+            command.env("WGPU_BACKEND", "gl");
+        }
+
+        RendererMode::SoftwareOpenGl => {
+            command.env("WGPU_BACKEND", "gl");
+
+            if !explicit_software {
+                command.env("LIBGL_ALWAYS_SOFTWARE", "1");
+
+                if x11 && preference == RendererMode::Automatic {
+                    command.env(NOTICE, "1");
+
+                    eprintln!("CFX Audio: X11 detected; selecting software OpenGL");
+                }
+            }
+        }
+
+        RendererMode::Automatic => return,
     }
+
     let error = command.exec();
-    eprintln!("CFX Audio: OpenGL re-launch failed: {error}");
+
+    eprintln!("CFX Audio: renderer re-launch failed: {error}");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::fs::symlink;
 
-    fn card(drm: &Path, name: &str, driver: &str) {
-        let device = drm.join(name).join("device");
-        fs::create_dir_all(&device).unwrap();
-        symlink(
-            Path::new("/sys/bus/pci/drivers").join(driver),
-            device.join("driver"),
-        )
-        .unwrap();
+    #[test]
+    fn automatic_x11_uses_software_opengl() {
+        assert_eq!(
+            select_backend(RendererMode::Automatic, true, false),
+            Some(RendererMode::SoftwareOpenGl)
+        );
     }
 
     #[test]
-    fn legacy_radeon_prefers_gl() {
-        let drm = tempfile::tempdir().unwrap();
-        card(drm.path(), "card0", "radeon");
-        fs::create_dir(drm.path().join("card0-HDMI-A-1")).unwrap();
-        assert!(should_prefer_gl(false, drm.path()));
+    fn automatic_wayland_keeps_default() {
+        assert_eq!(select_backend(RendererMode::Automatic, false, false), None);
     }
 
     #[test]
-    fn explicit_backend_is_preserved() {
-        let drm = tempfile::tempdir().unwrap();
-        card(drm.path(), "card0", "radeon");
-        assert!(!should_prefer_gl(true, drm.path()));
+    fn manual_vulkan_overrides_x11_default() {
+        assert_eq!(
+            select_backend(RendererMode::Vulkan, true, false),
+            Some(RendererMode::Vulkan)
+        );
     }
 
     #[test]
-    fn automatic_gl_uses_software_rendering() {
-        let mut command = Command::new("cfx-audio");
-        set_gl_environment(&mut command, false);
-        let backend = command.get_envs().find(|(key, _)| *key == "WGPU_BACKEND");
-        let software = command
-            .get_envs()
-            .find(|(key, _)| *key == "LIBGL_ALWAYS_SOFTWARE");
-        assert_eq!(backend.unwrap().1, Some(OsStr::new("gl")));
-        assert_eq!(software.unwrap().1, Some(OsStr::new("1")));
+    fn manual_opengl_overrides_x11_default() {
+        assert_eq!(
+            select_backend(RendererMode::OpenGl, true, false),
+            Some(RendererMode::OpenGl)
+        );
     }
 
     #[test]
-    fn explicit_software_setting_is_preserved() {
-        let mut command = Command::new("cfx-audio");
-        set_gl_environment(&mut command, true);
-        let software = command
-            .get_envs()
-            .find(|(key, _)| *key == "LIBGL_ALWAYS_SOFTWARE");
-        assert!(software.is_none());
+    fn software_opengl_can_be_selected_on_wayland() {
+        assert_eq!(
+            select_backend(RendererMode::SoftwareOpenGl, false, false),
+            Some(RendererMode::SoftwareOpenGl)
+        );
     }
 
     #[test]
-    fn newer_and_mixed_drivers_keep_default() {
-        let drm = tempfile::tempdir().unwrap();
-        card(drm.path(), "card0", "amdgpu");
-        assert!(!should_prefer_gl(false, drm.path()));
-        card(drm.path(), "card1", "radeon");
-        assert!(!should_prefer_gl(false, drm.path()));
-    }
-
-    #[test]
-    fn missing_or_unknown_device_keeps_default() {
-        let drm = tempfile::tempdir().unwrap();
-        assert!(!should_prefer_gl(false, drm.path()));
-        assert!(!should_prefer_gl(false, &drm.path().join("missing")));
-        fs::create_dir(drm.path().join("card0")).unwrap();
-        assert!(!should_prefer_gl(false, drm.path()));
-    }
-
-    #[test]
-    fn multiple_legacy_cards_prefer_gl() {
-        let drm = tempfile::tempdir().unwrap();
-        card(drm.path(), "card0", "radeon");
-        card(drm.path(), "card1", "radeon");
-        assert!(should_prefer_gl(false, drm.path()));
+    fn explicit_environment_override_is_preserved() {
+        for mode in RendererMode::ALL {
+            assert_eq!(select_backend(mode, true, true), None);
+        }
     }
 }

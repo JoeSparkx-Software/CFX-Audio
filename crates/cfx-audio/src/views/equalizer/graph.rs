@@ -24,6 +24,7 @@ pub struct Band {
 }
 
 pub struct EqualizerGraph {
+    pub palette: theme::ColorTheme,
     pub bands: Vec<Band>,
     pub enabled: bool,
 }
@@ -307,7 +308,7 @@ impl Program<Message, Theme, Renderer> for EqualizerGraph {
         }
 
         let accent = if self.enabled {
-            theme::MAGENTA
+            self.palette.colors().primary_color()
         } else {
             theme::MUTED
         };
@@ -349,7 +350,11 @@ impl Program<Message, Theme, Renderer> for EqualizerGraph {
                 && (state.hovered == Some(band.index)
                     || state.dragging.is_some_and(|(index, _)| index == band.index));
 
-            let color = if active { theme::CYAN } else { accent };
+            let color = if active {
+                self.palette.colors().secondary_color()
+            } else {
+                accent
+            };
 
             if active {
                 frame.fill(
@@ -376,7 +381,7 @@ impl Program<Message, Theme, Renderer> for EqualizerGraph {
                 frame.fill_text(Text {
                     content: format!("{} Hz  {:+.1} dB", band.frequency.round(), band.gain,),
                     position: Point::new(label_x, label_y),
-                    color: theme::CYAN,
+                    color: self.palette.colors().secondary_color(),
                     size: Pixels(11.0),
                     ..Text::default()
                 });

@@ -37,7 +37,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .iter()
         .position(|count| *count == status.equalizer.num_bands);
 
-    let resolution: Element<'_, Message> = widget::dropdown(labels, selected, move |index| {
+    let resolution: Element<'_, Message> = crate::theme::dropdown(labels, selected, move |index| {
         Message::EqualizerResolutionChanged(resolutions[index])
     })
     .width(Length::Fixed(110.0))
@@ -75,6 +75,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .collect();
 
     let graph = widget::Canvas::new(EqualizerGraph {
+        palette: app.appearance.color_theme,
         bands,
         enabled: status.power,
     })

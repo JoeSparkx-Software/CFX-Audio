@@ -38,7 +38,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 })
                 .step(0.1_f32)
                 .height(18)
-                .class(theme::slider_style())
+                .class(theme::slider_style(app.appearance.color_theme))
                 .width(Length::Fill),
             );
         } else {

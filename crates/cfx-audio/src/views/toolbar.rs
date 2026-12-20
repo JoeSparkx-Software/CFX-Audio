@@ -40,7 +40,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
     let preset_control: Element<'_, Message> = if names.is_empty() {
         widget::text::body("Unavailable").size(12).into()
     } else {
-        widget::dropdown(labels, Some(selected), move |index| {
+        crate::theme::dropdown(labels, Some(selected), move |index| {
             index
                 .checked_sub(1)
                 .and_then(|index| names.get(index))
@@ -58,10 +58,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(
             widget::container(preset_control)
                 .width(Length::Fill)
-                .height(Length::Fixed(32.0))
-                .align_y(Alignment::Center)
-                .padding([0, 8])
-                .class(theme::control_style()),
+                .height(Length::Fixed(36.0))
+                .align_y(Alignment::Center),
         );
 
     let output_content: Element<'_, Message> = if app.devices.devices.is_empty() {
@@ -90,7 +88,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             .as_ref()
             .and_then(|id| ids.iter().position(|item| item == id));
 
-        widget::dropdown(labels, selected, move |index| {
+        crate::theme::dropdown(labels, selected, move |index| {
             Message::SelectDevice(ids[index].clone())
         })
         .width(Length::Fill)
@@ -104,10 +102,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(
             widget::container(output_content)
                 .width(Length::Fill)
-                .height(Length::Fixed(32.0))
-                .align_y(Alignment::Center)
-                .padding([0, 8])
-                .class(theme::control_style()),
+                .height(Length::Fixed(36.0))
+                .align_y(Alignment::Center),
         );
 
     let enabled = app.status.as_ref().is_some_and(|status| status.power);
@@ -143,7 +139,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .push(preset_column)
         .push(save)
         .push(output_column)
-        .push(widget::container(power).class(theme::power_style(enabled)));
+        .push(
+            widget::container(power).class(theme::power_style(enabled, app.appearance.color_theme)),
+        );
 
     if app
         .update_report
@@ -158,7 +156,9 @@ pub fn view(app: &App) -> Element<'_, Message> {
         .tooltip("A newer CFX Audio release is available")
         .on_press(Message::OpenUpdates);
 
-        toolbar = toolbar.push(widget::container(update).class(theme::power_style(true)));
+        toolbar = toolbar.push(
+            widget::container(update).class(theme::power_style(true, app.appearance.color_theme)),
+        );
     }
 
     toolbar.push(settings).into()

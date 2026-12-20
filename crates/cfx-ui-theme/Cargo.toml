@@ -7,4 +7,6 @@ authors.workspace = true
 repository.workspace = true
 
 [dependencies]
+serde.workspace = true
+serde_json.workspace = true
 libcosmic.workspace = true

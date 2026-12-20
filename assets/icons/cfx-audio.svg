@@ -3,22 +3,91 @@
      height="128"
      viewBox="0 0 128 128">
 
+    <defs>
+        <linearGradient id="primary"
+                        gradientUnits="userSpaceOnUse"
+                        x1="20" y1="15" x2="58" y2="115">
+
+            <stop offset="0" stop-color="#FFFFFF"/>
+            <stop offset=".16" stop-color="#ED65B0"/>
+            <stop offset=".43" stop-color="#ED65B0"/>
+            <stop offset=".49" stop-color="#FFFFFF"/>
+            <stop offset=".60" stop-color="#ED65B0"/>
+            <stop offset=".84" stop-color="#303542"/>
+            <stop offset="1" stop-color="#ED65B0"/>
+        </linearGradient>
+
+        <linearGradient id="secondary"
+                        gradientUnits="userSpaceOnUse"
+                        x1="77" y1="40" x2="106" y2="90">
+
+            <stop offset="0" stop-color="#FFFFFF"/>
+            <stop offset=".20" stop-color="#56E6FF"/>
+            <stop offset=".43" stop-color="#56E6FF"/>
+            <stop offset=".50" stop-color="#FFFFFF"/>
+            <stop offset=".62" stop-color="#56E6FF"/>
+            <stop offset=".84" stop-color="#303542"/>
+            <stop offset="1" stop-color="#56E6FF"/>
+        </linearGradient>
+    </defs>
+
+    <!-- Restrained neon halo -->
+    <g fill="none"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       opacity=".16">
+
+        <path d="M103 25 A51 51 0 1 0 103 103"
+              stroke="#ED65B0"
+              stroke-width="15"/>
+
+        <path d="M44 43 H69 M44 43 V86 M44 63 H65"
+              stroke="#ED65B0"
+              stroke-width="13"/>
+
+        <path d="M77 43 L106 86 M106 43 L77 86"
+              stroke="#56E6FF"
+              stroke-width="13"/>
+    </g>
+
+    <!-- Neon metallic edge -->
+    <g fill="none"
+       stroke-linecap="round"
+       stroke-linejoin="round"
+       opacity=".85">
+
+        <path d="M103 25 A51 51 0 1 0 103 103"
+              stroke="#ED65B0"
+              stroke-width="11"/>
+
+        <path d="M44 43 H69 M44 43 V86 M44 63 H65"
+              stroke="#ED65B0"
+              stroke-width="9"/>
+
+        <path d="M77 43 L106 86 M106 43 L77 86"
+              stroke="#56E6FF"
+              stroke-width="9"/>
+    </g>
+
+    <!-- Metallic C -->
     <path d="M103 25 A51 51 0 1 0 103 103"
           fill="none"
-          stroke="#ED65B0"
+          stroke="url(#primary)"
           stroke-width="9"
           stroke-linecap="round"/>
 
+    <!-- Metallic F -->
     <path d="M44 43 H69 M44 43 V86 M44 63 H65"
           fill="none"
-          stroke="#ED65B0"
+          stroke="url(#primary)"
           stroke-width="7"
           stroke-linecap="round"
           stroke-linejoin="round"/>
 
+    <!-- Metallic X -->
     <path d="M77 43 L106 86 M106 43 L77 86"
           fill="none"
-          stroke="#56E6FF"
+          stroke="url(#secondary)"
           stroke-width="7"
           stroke-linecap="round"/>
 </svg>

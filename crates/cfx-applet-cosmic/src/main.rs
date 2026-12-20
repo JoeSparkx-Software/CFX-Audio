@@ -25,6 +25,7 @@ fn main() -> iced::Result {
 }
 
 struct Applet {
+    color_theme: cfx_ui_theme::ColorTheme,
     about_open: bool,
     launch_error: Option<String>,
     token_tx: Option<calloop::channel::Sender<TokenRequest>>,
@@ -84,6 +85,10 @@ impl Applet {
     }
 
     fn refresh(&mut self) -> Task<Message> {
+        if let Ok(palette) = cfx_ui_theme::palettes::load_saved_theme() {
+            self.color_theme = palette;
+        }
+
         let engine = self.run_engine(None);
         let volume = self.flush_volume(true);
 
@@ -176,6 +181,7 @@ impl cosmic::Application for Applet {
     fn init(core: Core, _flags: ()) -> (Self, Task<Message>) {
         (
             Self {
+                color_theme: cfx_ui_theme::palettes::load_saved_theme().unwrap_or_default(),
                 core,
                 popup: None,
                 about_open: false,
@@ -384,7 +390,7 @@ impl cosmic::Application for Applet {
                 .align_x(Alignment::Center)
                 .push(
                     widget::icon(widget::icon::from_svg_bytes(
-                        include_bytes!("../../../assets/icons/cfx-audio.svg").as_slice(),
+                        self.color_theme.logo_svg().into_bytes(),
                     ))
                     .size(64),
                 )
@@ -444,8 +450,7 @@ impl cosmic::Application for Applet {
                                 .align_y(Alignment::Center)
                                 .push(
                                     widget::icon(widget::icon::from_svg_bytes(
-                                        include_bytes!("../../../assets/icons/cfx-audio.svg")
-                                            .as_slice(),
+                                        self.color_theme.logo_svg().into_bytes(),
                                     ))
                                     .size(28),
                                 )
@@ -454,8 +459,10 @@ impl cosmic::Application for Applet {
                         .push(widget::text::caption(status_label)),
                 )
                 .push(
-                    widget::container(power_button)
-                        .class(cfx_ui_theme::power_style(enhancement_enabled)),
+                    widget::container(power_button).class(cfx_ui_theme::power_style(
+                        enhancement_enabled,
+                        self.color_theme,
+                    )),
                 ),
         );
 
@@ -493,7 +500,7 @@ impl cosmic::Application for Applet {
                                 |value: f32| Message::VolumeChanged(value.round() as u8),
                             )
                             .step(1.0_f32)
-                            .class(cfx_ui_theme::slider_style())
+                            .class(cfx_ui_theme::slider_style(self.color_theme))
                             .width(Length::Fill),
                         ),
                 );
@@ -527,7 +534,7 @@ impl cosmic::Application for Applet {
                 content = content.push(widget::text::caption("No output devices available"));
             } else {
                 content = content.push(
-                    widget::dropdown(device_names, selected_device, move |index| {
+                    cfx_ui_theme::dropdown(device_names, selected_device, move |index| {
                         Message::EngineAction(AppletAction::SelectDevice(device_ids[index].clone()))
                     })
                     .width(Length::Fill),
@@ -554,7 +561,7 @@ impl cosmic::Application for Applet {
                 let preset_names = presets.clone();
 
                 content = content.push(
-                    widget::dropdown(presets, selected_preset, move |index| {
+                    cfx_ui_theme::dropdown(presets, selected_preset, move |index| {
                         Message::EngineAction(AppletAction::SelectPreset(
                             preset_names[index].clone(),
                         ))
@@ -585,7 +592,7 @@ impl cosmic::Application for Applet {
                             )
                             .size(20),
                         )
-                        .push(widget::text::body("Open CFX Audio")),
+                        .push(widget::text::body("Open Control Centre")),
                 )
                 .on_press(Message::OpenMain),
             )

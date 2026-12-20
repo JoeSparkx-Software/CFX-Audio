@@ -1,7 +1,7 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=CFX Audio
+Name=CFX Audio Control Centre
 GenericName=Audio Enhancement
 Comment=System-wide audio enhancement and equalizer for Linux
 Exec=cfx-audio

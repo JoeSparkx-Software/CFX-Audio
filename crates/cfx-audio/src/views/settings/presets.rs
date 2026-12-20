@@ -44,7 +44,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         };
 
         return content
-            .push(widget::text::title3("Confirm changes"))
+            .push(widget::text::title3("Confirm changes").size(18))
             .push(widget::text::body(description))
             .push(
                 widget::row::with_capacity(2)
@@ -67,7 +67,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
             "Current preset: {current}{}",
             if modified { " *" } else { "" }
         )))
-        .push(widget::text::title3("Save custom preset"))
+        .push(widget::text::title3("Save custom preset").size(18))
         .push(
             widget::text_input("New preset name", &app.preset_name)
                 .on_input(Message::PresetNameChanged),
@@ -89,7 +89,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         ),
     );
 
-    content = content.push(widget::text::title3("Manage selected preset"));
+    content = content.push(widget::text::title3("Manage selected preset").size(18));
 
     if let Some(preset) = custom {
         let name = &preset.name;

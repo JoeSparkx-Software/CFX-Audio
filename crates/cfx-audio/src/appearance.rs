@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+use crate::renderer::RendererMode;
 use serde::{Deserialize, Serialize};
 
 use std::{
@@ -56,6 +57,8 @@ pub struct Appearance {
     version: u32,
     pub visualizer: bool,
     pub motion: Motion,
+    pub renderer: RendererMode,
+    pub color_theme: cfx_ui_theme::ColorTheme,
 }
 
 impl Default for Appearance {
@@ -64,6 +67,8 @@ impl Default for Appearance {
             version: VERSION,
             visualizer: true,
             motion: Motion::Smooth,
+            renderer: RendererMode::Automatic,
+            color_theme: cfx_ui_theme::ColorTheme::Original,
         }
     }
 }

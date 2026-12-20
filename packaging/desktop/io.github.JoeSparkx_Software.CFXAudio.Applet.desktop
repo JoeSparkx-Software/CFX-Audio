@@ -1,5 +1,5 @@
 [Desktop Entry]
-Name=CFX Audio
+Name=CFX Audio - Cosmic / Wayland
 Comment=System-wide audio enhancement controls
 Type=Application
 Exec=cfx-applet-cosmic
@@ -11,3 +11,7 @@ NoDisplay=true
 StartupNotify=true
 X-CosmicApplet=true
 X-CosmicHoverPopup=Auto
+X-CFX-Audio-Applet=true
+X-CFX-Audio-Desktop=COSMIC
+X-CFX-Audio-Session=wayland
+X-CFX-Audio-Backend=cosmic-panel

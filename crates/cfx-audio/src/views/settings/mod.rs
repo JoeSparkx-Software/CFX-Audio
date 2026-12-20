@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+mod applets;
 mod presets;
 
 use crate::app::App;
 use crate::appearance::Motion;
 use crate::links::ProjectLink;
 use crate::message::{EngineAction, Message, SettingsPage};
+use crate::renderer::RendererMode;
 use crate::theme;
 use crate::updates::{INSTALLED_VERSION, UpdateChannel};
 
@@ -49,11 +51,42 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
     let mut content = widget::column::with_capacity(8)
         .spacing(10)
-        .padding([0, 4])
+        .padding([0, 12])
         .width(Length::Fill);
 
     content = match app.settings_page {
         SettingsPage::General => {
+            let themes = theme::ColorTheme::ALL;
+
+            let labels: Vec<&str> = themes.iter().map(|palette| palette.label()).collect();
+
+            let selected = themes
+                .iter()
+                .position(|palette| *palette == app.appearance.color_theme);
+
+            content = content.push(widget::text::title3("Colour theme").size(18));
+
+            if app.appearance_busy || app.appearance_locked {
+                content = content.push(widget::text::body(app.appearance.color_theme.label()));
+            } else {
+                content = content.push(
+                    theme::dropdown(labels, selected, move |index| {
+                        Message::SetColorTheme(themes[index])
+                    })
+                    .width(Length::Fill),
+                );
+            }
+
+            if let Some(error) = &app.appearance_error {
+                content = content.push(widget::text::caption(error.as_str()));
+            }
+
+            content = content
+                .push(widget::text::caption(
+                    "Applies to the Control Centre and native COSMIC applet.",
+                ))
+                .push(widget::divider::horizontal::default());
+
             let engine_status = match app.engine_action {
                 Some(EngineAction::Restart) => "Restarting...",
                 Some(EngineAction::Quit) => "Stopping...",
@@ -62,11 +95,12 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 None => "Disconnected",
             };
 
-            content = content
-                .push(widget::text::title3("Startup"))
-                .push(widget::text::body(
-                    "Start audio processing automatically when you log in.",
-                ));
+            content =
+                content
+                    .push(widget::text::title3("Startup").size(18))
+                    .push(widget::text::body(
+                        "Start audio processing automatically when you log in.",
+                    ));
 
             let startup_control: Element<'_, Message> = match app.login_enabled {
                 Some(enabled) => {
@@ -103,7 +137,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
             let controls_available = app.engine_action.is_none() && !app.starting_engine;
 
             content
-                .push(widget::text::title3("Background audio engine"))
+                .push(widget::divider::horizontal::default())
+                .push(widget::text::title3("Background audio engine").size(18))
                 .push(
                     widget::row::with_capacity(2)
                         .align_y(Alignment::Center)
@@ -130,7 +165,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
 
         SettingsPage::Audio => {
             content = content
-                .push(widget::text::title3("Automatic routing"))
+                .push(widget::text::title3("Automatic routing").size(18))
                 .push(widget::text::body(
                     "Use CFX Audio as the system output when the engine starts.",
                 ));
@@ -183,7 +218,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .unwrap_or("Unavailable");
 
             content = content
-                .push(widget::text::title3("Output devices"))
+                .push(widget::divider::horizontal::default())
+                .push(widget::text::title3("Output devices").size(18))
                 .push(widget::text::body(format!(
                     "System output: {system_output}"
                 )))
@@ -240,11 +276,11 @@ pub fn view(app: &App) -> Element<'_, Message> {
             let available = !app.appearance_busy && !app.appearance_locked;
 
             content = content
-                .push(widget::text::title3("Application theme"))
+                .push(widget::text::title3("Application theme").size(18))
                 .push(widget::text::body(
-                    "CFX Audio — independent desktop styling",
+                    "Change the application colour theme in General settings.",
                 ))
-                .push(widget::text::title3("Spectrum visualizer"))
+                .push(widget::text::title3("Spectrum visualizer").size(18))
                 .push(
                     widget::row::with_capacity(2)
                         .align_y(Alignment::Center)
@@ -261,8 +297,38 @@ pub fn view(app: &App) -> Element<'_, Message> {
                                     .then_some(Message::SetVisualizer(!app.appearance.visualizer)),
                             ),
                         ),
-                )
-                .push(widget::text::title3("Animation mode"));
+                );
+
+            let renderer_names = RendererMode::ALL
+                .iter()
+                .map(|mode| mode.label())
+                .collect::<Vec<_>>();
+
+            let renderer_selection = RendererMode::ALL
+                .iter()
+                .position(|mode| *mode == app.appearance.renderer);
+
+            content = content
+                .push(widget::divider::horizontal::default())
+                .push(widget::text::title3("Graphics renderer").size(18));
+
+            if available {
+                content = content.push(
+                    crate::theme::dropdown(renderer_names, renderer_selection, |index| {
+                        Message::SetRenderer(RendererMode::ALL[index])
+                    })
+                    .width(Length::Fill),
+                );
+            } else {
+                content = content.push(widget::text::body(app.appearance.renderer.label()));
+            }
+
+            content = content
+                .push(widget::text::caption(
+                    "Automatic uses software OpenGL on X11. Changes take effect when the GUI is restarted.",
+                ))
+                .push(widget::divider::horizontal::default())
+                .push(widget::text::title3("Animation mode").size(18));
 
             let mut modes = widget::row::with_capacity(3).spacing(8);
 
@@ -313,28 +379,16 @@ pub fn view(app: &App) -> Element<'_, Message> {
             content
         }
 
-        SettingsPage::Applets => content
-            .push(widget::text::title3("Under development"))
-            .push(widget::text::body(
-                "Native desktop panel integration is planned for a future release.",
-            ))
-            .push(widget::text::body(
-                "COSMIC will be the first supported applet environment.",
-            ))
-            .push(widget::text::body(
-                "Additional desktop integrations may be developed by the community.",
-            ))
-            .push(widget::text::body(
-                "An applet is not required for background audio processing.",
-            )),
+        SettingsPage::Applets => content.push(applets::view(app)),
 
         SettingsPage::Updates => {
             content = content
-                .push(widget::text::title3("Software updates"))
+                .push(widget::text::title3("Software updates").size(18))
                 .push(widget::text::body(format!(
                     "Installed version: {INSTALLED_VERSION}"
                 )))
-                .push(widget::text::title3("Release channel"));
+                .push(widget::divider::horizontal::default())
+                .push(widget::text::title3("Release channel").size(18));
 
             let mut channels = widget::row::with_capacity(2).spacing(8);
 
@@ -457,7 +511,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .align_y(Alignment::Center)
                         .spacing(12)
                         .push(widget::icon(kofi_logo).size(44))
-                        .push(widget::text::title3("Buy me a coffee")),
+                        .push(widget::text::title3("Buy me a coffee").size(18)),
                 )
                 .push(widget::text::body(
                     "Optional donations support continued development, testing and maintenance of CFX Audio.",
@@ -480,7 +534,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .class(theme::panel_style())
                         .width(Length::Fill),
                 )
-                .push(widget::text::title3("Contribute"))
+                .push(widget::text::title3("Contribute").size(18))
                 .push(widget::text::body(
                     "Bug reports, feedback and community contributions are welcome.",
                 ))
@@ -517,9 +571,8 @@ pub fn view(app: &App) -> Element<'_, Message> {
         }
 
         SettingsPage::About => {
-            let logo = widget::icon::from_svg_bytes(
-                include_bytes!("../../../../../assets/icons/cfx-audio.svg").as_slice(),
-            );
+            let logo =
+                widget::icon::from_svg_bytes(app.appearance.color_theme.logo_svg().into_bytes());
 
             let available = !app.project_link_busy;
 
@@ -532,7 +585,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                         .push(
                             widget::column::with_capacity(2)
                                 .spacing(4)
-                                .push(widget::text::title1("CFX Audio"))
+                                .push(widget::text::title1("CFX Audio Control Centre"))
                                 .push(widget::text::body(concat!(
                                     "Version ",
                                     env!("CARGO_PKG_VERSION")
@@ -545,7 +598,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                 .push(widget::text::body(
                     "System-wide audio enhancement for Linux, built with Rust, libcosmic and PipeWire.",
                 ))
-                .push(widget::text::title3("Acknowledgements"))
+                .push(widget::text::title3("Acknowledgements").size(18))
                 .push(widget::text::body(
                     "Powered by the open-source FxSound DSP engine. With thanks to the FxSound project, its contributors and the wider open-source community.",
                 ))
@@ -557,7 +610,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
                             ),
                         ),
                 )
-                .push(widget::text::title3("Licence"))
+                .push(widget::text::title3("Licence").size(18))
                 .push(widget::text::body(
                     "GNU Affero General Public License — AGPL-3.0-or-later.",
                 ))

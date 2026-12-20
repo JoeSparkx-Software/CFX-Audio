@@ -16,17 +16,18 @@ use cosmic::widget::canvas::{Frame, Geometry, Path, Program, Stroke};
 use cosmic::{Renderer, Theme};
 
 struct SpectrumGraph {
+    palette: theme::ColorTheme,
     reduced_motion: bool,
     levels: [f32; BAND_COUNT],
     peaks: [f32; BAND_COUNT],
 }
 
-fn band_color(position: f32) -> Color {
-    // Magenta -> cyan -> magenta.
+fn band_color(position: f32, palette: theme::ColorTheme) -> Color {
+    // Primary -> secondary -> primary.
     let blend = (1.0 - (position * 2.0 - 1.0).abs()).powf(0.75);
 
-    let a = theme::MAGENTA;
-    let b = theme::CYAN;
+    let a = palette.colors().primary_color();
+    let b = palette.colors().secondary_color();
 
     Color::from_rgb(
         a.r + (b.r - a.r) * blend,
@@ -70,14 +71,14 @@ impl Program<Message, Theme, Renderer> for SpectrumGraph {
             ),
             Stroke::default().with_width(0.8).with_color(Color {
                 a: 0.3,
-                ..theme::CYAN
+                ..self.palette.colors().secondary_color()
             }),
         );
 
         for i in 0..BAND_COUNT {
             let position = i as f32 / (BAND_COUNT - 1) as f32;
 
-            let color = band_color(position);
+            let color = band_color(position, self.palette);
 
             let x = padding + (i as f32 + 0.5) * step;
 
@@ -154,6 +155,7 @@ pub fn view(app: &App) -> Element<'_, Message> {
         widget::text::body("Audio engine disconnected").into()
     } else {
         widget::Canvas::new(SpectrumGraph {
+            palette: app.appearance.color_theme,
             reduced_motion: app.appearance.motion == Motion::Reduced,
             levels: app.spectrum.levels,
             peaks: app.spectrum.peaks,

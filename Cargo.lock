@@ -727,6 +727,7 @@ dependencies = [
 name = "cfx-audio"
 version = "0.1.0-alpha.4"
 dependencies = [
+ "cfx-applet-core",
  "cfx-audio-core",
  "cfx-ui-theme",
  "libcosmic",
@@ -752,6 +753,8 @@ name = "cfx-ui-theme"
 version = "0.1.0-alpha.4"
 dependencies = [
  "libcosmic",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

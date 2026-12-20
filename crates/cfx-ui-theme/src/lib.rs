@@ -40,12 +40,13 @@ fn rgba(color: Color) -> Srgba {
     Srgba::new(color.r, color.g, color.b, color.a)
 }
 
-pub fn application_theme() -> Theme {
+pub fn application_theme(palette: ColorTheme) -> Theme {
+    let colors = palette.colors();
     let mut theme = ThemeBuilder::dark()
         .bg_color(rgba(BACKGROUND))
         .primary_container_bg(rgba(PANEL))
-        .accent(rgb(MAGENTA))
-        .success(rgb(CYAN))
+        .accent(rgb(colors.primary_color()))
+        .success(rgb(colors.secondary_color()))
         .neutral_tint(rgb(TRACK))
         .spacing(Density::Compact.into())
         .corner_radii(Roundness::SlightlyRound.into())
@@ -72,11 +73,21 @@ pub fn panel_style<'a>() -> cosmic::theme::Container<'a> {
     })
 }
 
-pub fn slider_style() -> cosmic::theme::iced::Slider {
+pub fn slider_style(palette: ColorTheme) -> cosmic::theme::iced::Slider {
+    let colors = palette.colors();
+    let primary = colors.primary_color();
+    let secondary = colors.secondary_color();
+
+    let hover = Color::from_rgb(
+        primary.r + (1.0 - primary.r) * 0.22,
+        primary.g + (1.0 - primary.g) * 0.22,
+        primary.b + (1.0 - primary.b) * 0.22,
+    );
+
     cosmic::theme::iced::Slider::Custom {
-        active: Rc::new(|_| slider_appearance(MAGENTA)),
-        hovered: Rc::new(|_| slider_appearance(Color::from_rgb(1.0, 0.55, 0.78))),
-        dragging: Rc::new(|_| slider_appearance(CYAN)),
+        active: Rc::new(move |_| slider_appearance(primary)),
+        hovered: Rc::new(move |_| slider_appearance(hover)),
+        dragging: Rc::new(move |_| slider_appearance(secondary)),
     }
 }
 
@@ -109,9 +120,13 @@ fn slider_appearance(accent: Color) -> slider::Style {
     }
 }
 
-pub fn power_style<'a>(enabled: bool) -> cosmic::theme::Container<'a> {
+pub fn power_style<'a>(enabled: bool, palette: ColorTheme) -> cosmic::theme::Container<'a> {
     cosmic::theme::Container::custom(move |_| {
-        let color = if enabled { CYAN } else { MUTED };
+        let color = if enabled {
+            palette.colors().secondary_color()
+        } else {
+            MUTED
+        };
 
         container::Style {
             icon_color: Some(color),
@@ -159,3 +174,33 @@ pub fn suggested_button<'a, Message>(
         .height(cosmic::iced::Length::Fixed(30.0))
         .padding(cosmic::iced::Padding::from([0, 12]))
 }
+
+/// Consistent outlined dropdown for CFX Audio interfaces.
+pub fn dropdown<'a, S, Message>(
+    selections: impl Into<std::borrow::Cow<'a, [S]>>,
+    selected: Option<usize>,
+    on_selected: impl Fn(usize) -> Message + Send + Sync + 'static,
+) -> cosmic::widget::Container<'a, Message, Theme, cosmic::Renderer>
+where
+    S: AsRef<str> + Clone + Send + Sync + 'static,
+    Message: Clone + 'static,
+{
+    cosmic::widget::container(
+        cosmic::widget::dropdown(selections, selected, on_selected)
+            .width(cosmic::iced::Length::Fill),
+    )
+    .width(cosmic::iced::Length::Fill)
+    .padding(1)
+    .class(cosmic::theme::Container::custom(|_| container::Style {
+        background: Some(Background::Color(PANEL)),
+        border: Border {
+            color: Color::from_rgb(86.0 / 255.0, 100.0 / 255.0, 124.0 / 255.0),
+            width: 1.0,
+            radius: 6.0.into(),
+        },
+        ..Default::default()
+    }))
+}
+
+pub mod palettes;
+pub use palettes::{ColorTheme, ThemeColors};
