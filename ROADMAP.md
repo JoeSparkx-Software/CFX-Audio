@@ -55,9 +55,8 @@
 - [x] Main application launch action
 - [x] About information
 - [x] Integration into native package staging
-- [ ] Applet management through main application settings
 - [ ] Persistent enablement and removal testing
-- [ ] Final packaged installation and upgrade testing
+- [x] Native Debian package upgrade and applet installation testing
 - [ ] Wider physical desktop testing
 
 COSMIC is the officially maintained native applet target.
@@ -76,6 +75,16 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Validate AppImage on a clean system
 - [ ] Verify installation, upgrade, removal and audio restoration
 - [ ] Complete Alpha 4 release preparation
+
+## Alpha 5: Applet management
+
+- [ ] Dedicated Applets section in application settings
+- [ ] Desktop environment detection
+- [ ] Compatible applet selection
+- [ ] Applet installation and running status
+- [ ] Start and stop controls
+- [ ] Persistent activation across desktop sessions
+- [ ] Architecture for community-developed desktop applets
 
 ## Post-applet compatibility and appearance polish
 

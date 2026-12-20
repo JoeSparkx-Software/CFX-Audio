@@ -6,8 +6,8 @@ umask 022
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ $# -ne 2 ]]; then
-    echo "Usage: $0 <deb-artifact-directory> <rpm-artifact-directory>"
+if [[ $# -ne 4 ]]; then
+    echo "Usage: $0 <deb-dir> <rpm-dir> <arch-dir> <appimage-dir>"
     exit 1
 fi
 
@@ -19,36 +19,51 @@ KEY="$ROOT/packaging/keys/RPM-GPG-KEY-CFXAudio.asc"
 
 DEB_DIR="$(realpath -e -- "$1")"
 RPM_DIR="$(realpath -e -- "$2")"
+ARCH_DIR="$(realpath -e -- "$3")"
+APPIMAGE_DIR="$(realpath -e -- "$4")"
 
 shopt -s nullglob
 
 DEBS=("$DEB_DIR"/*.deb)
 RPMS=("$RPM_DIR"/*.rpm)
+ARCHS=("$ARCH_DIR"/*.pkg.tar.zst)
+APPIMAGES=("$APPIMAGE_DIR"/*.AppImage)
 
-if [[ ${#DEBS[@]} -ne 1 || ${#RPMS[@]} -ne 1 ]]; then
-    echo "Expected exactly one DEB and one RPM"
+if [[ ${#DEBS[@]} -ne 1 ||
+      ${#RPMS[@]} -ne 1 ||
+      ${#ARCHS[@]} -ne 1 ||
+      ${#APPIMAGES[@]} -ne 1 ]]; then
+    echo "Expected exactly one package of each format"
     exit 1
 fi
 
 echo "=== VERIFYING ORIGINAL ARTIFACTS ==="
 
-(
-    cd "$DEB_DIR"
-    sha256sum "$(basename "${DEBS[0]}")" |
-        cmp - SHA256SUMS
-)
+verify_artifact() {
+    local dir="$1"
+    local file="$2"
 
-(
-    cd "$RPM_DIR"
-    sha256sum "$(basename "${RPMS[0]}")" |
-        cmp - SHA256SUMS
-)
+    (
+        cd "$dir"
+        sha256sum "$(basename "$file")" |
+            cmp - SHA256SUMS
+    )
+}
+
+verify_artifact "$DEB_DIR" "${DEBS[0]}"
+verify_artifact "$RPM_DIR" "${RPMS[0]}"
+verify_artifact "$ARCH_DIR" "${ARCHS[0]}"
+verify_artifact "$APPIMAGE_DIR" "${APPIMAGES[0]}"
 
 mkdir -p "$ROOT/dist"
 
 OUT="$(mktemp -d "$ROOT/dist/signed-release.XXXXXX")"
 
-cp "${DEBS[0]}" "${RPMS[0]}" "$KEY" "$OUT/"
+cp "${DEBS[0]}" \
+   "${RPMS[0]}" \
+   "${ARCHS[0]}" \
+   "${APPIMAGES[0]}" \
+   "$KEY" "$OUT/"
 
 cd "$OUT"
 
@@ -59,10 +74,28 @@ rpmsign --addsign \
     --key-id "$FPR" \
     ./*.rpm
 
+echo "=== SIGNING ARCH PACKAGE ==="
+
+gpg --local-user "$FPR" \
+    --detach-sign \
+    ./*.pkg.tar.zst
+
+echo "=== VERIFYING ARCH PACKAGE SIGNATURE ==="
+
+gpg --verify \
+    ./*.pkg.tar.zst.sig \
+    ./*.pkg.tar.zst
+
 echo "=== GENERATING RELEASE CHECKSUMS ==="
 
-sha256sum *.deb *.rpm \
-    RPM-GPG-KEY-CFXAudio.asc > SHA256SUMS
+sha256sum \
+    *.deb \
+    *.rpm \
+    *.pkg.tar.zst \
+    *.pkg.tar.zst.sig \
+    *.AppImage \
+    RPM-GPG-KEY-CFXAudio.asc \
+    > SHA256SUMS
 
 echo "=== SIGNING CHECKSUMS ==="
 

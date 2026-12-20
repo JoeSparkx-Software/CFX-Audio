@@ -74,7 +74,7 @@ CFX Audio would not have been possible without the open-source FxSound DSP engin
 - Optional startup at login
 - Configurable visualizer refresh and reduced motion mode
 - Stable and preview update channels
-- Native COSMIC panel applet (Alpha 4 development)
+- Native COSMIC panel applet
 - Shared CFX branding between the main interface and applet
 
 ### Native COSMIC applet
@@ -108,10 +108,13 @@ Closing the graphical interface does not stop audio processing. The interface ca
 
 ## Development status
 
-**Current public release: 0.1.0-alpha.3 — Public Alpha**
+**Current public release: 0.1.0-alpha.4 — Public Alpha**
 
-**Alpha 4 is under development**, including the native COSMIC applet,
-expanded packaging infrastructure and shared graphical theme.
+Alpha 4 introduces the native COSMIC applet, shared graphical
+theme and expanded Linux distribution packages.
+
+Alpha 5 will introduce integrated applet management within the
+main CFX Audio application.
 
 Development CI artifacts are not equivalent to approved public releases.
 
@@ -177,14 +180,14 @@ See the [project roadmap](ROADMAP.md) for further details.
 
 Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases).
 
-Official Alpha 3 releases provide native 64-bit x86 packages.
+Alpha 4 provides native x86_64 packages and experimental distribution formats.
 
 | Distribution format | Status |
 | --- | --- |
 | DEB | Official native package |
 | RPM | Official native package |
-| Arch Linux package | Alpha 4 development |
-| AppImage | Experimental Alpha 4 CI output |
+| Arch Linux package | Available; desktop validation ongoing |
+| AppImage | Experimental portable package |
 
 All current build targets use x86_64.
 
@@ -194,7 +197,7 @@ artifacts, portable-mode limitations and additional formats.
 ### Ubuntu, Pop!_OS and compatible Debian-based distributions
 
 ```bash
-sudo apt install ./cfx-audio_0.1.0~alpha3_amd64.deb
+sudo apt install ./cfx-audio_0.1.0~alpha4_amd64.deb
 ```
 
 ### Fedora
@@ -204,8 +207,8 @@ described below.
 
 ```bash
 sudo rpmkeys --import RPM-GPG-KEY-CFXAudio.asc
-rpmkeys --checksig cfx-audio-0.1.0-0.1.alpha3.fc44.x86_64.rpm
-sudo dnf install ./cfx-audio-0.1.0-0.1.alpha3.fc44.x86_64.rpm
+rpmkeys --checksig cfx-audio-0.1.0-0.1.alpha4.fc44.x86_64.rpm
+sudo dnf install ./cfx-audio-0.1.0-0.1.alpha4.fc44.x86_64.rpm
 ```
 
 ### Release authenticity and integrity
