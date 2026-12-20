@@ -52,6 +52,7 @@ COSMIC is the officially maintained native applet target. Contributions supporti
 Desktop-specific applets should:
 
 - Remain optional
+- Use a unique desktop entry ID and CFX provider metadata for discovery
 - Reuse `cfx-applet-core` and the shared engine control interface
 - Reuse `cfx-ui-theme` where appropriate
 - Perform IPC and system audio operations off the UI thread
@@ -59,15 +60,14 @@ Desktop-specific applets should:
 - Avoid dependencies between unrelated desktop integrations
 - Preserve normal functionality when an applet is unavailable
 
-The graphical interface and background audio engine must remain independently usable.
+The Control Centre and background audio engine must remain independently usable. Provider discovery is not a generic execution or plugin-loading mechanism; new desktop lifecycle adapters need separate review.
 
 See [APPLET_DEVELOPMENT.md](docs/APPLET_DEVELOPMENT.md)
 for implementation guidance.
 
 ## Distribution and architecture contributions
 
-Native DEB, RPM and Arch Linux packaging are project priorities.
-AppImage is experimental.
+Native DEB and RPM are official packaging targets. Arch Linux and AppImage remain experimental. ARM64 Debian builds are experimental and require physical hardware validation.
 
 Flatpak is not currently planned as a maintainer-led integration.
 
@@ -132,6 +132,10 @@ Please include:
 - Steps to reproduce the problem
 - Expected and actual behaviour
 - Relevant diagnostic output
+- Package format and CPU architecture
+- Renderer preference and whether the X11 compatibility notice appeared, for graphical issues
+
+See [the testing guide](docs/TESTING.md) for repeatable tests and the specific ARM64 feedback requested.
 
 Remove personal information and credentials from logs before sharing them publicly.
 

@@ -7,7 +7,7 @@ During development, the CLI executable is:
 
     ./build-native/cfx-audio
 
-The graphical interface is a separate Rust application.
+The graphical interface is a separate Rust application named CFX Audio Control Centre (executable: `cfx-audio`).
 
 After installation through a native package, the CLI is available as:
 
@@ -29,7 +29,11 @@ For graphical corruption on older hardware, close the GUI and launch it from a t
 
     LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl cfx-audio
 
-Alpha.3 automatically uses software OpenGL for legacy Radeon-only DRM configurations unless explicitly overridden. Use `WGPU_BACKEND=gl cfx-audio` to test hardware OpenGL, or `WGPU_BACKEND=vulkan cfx-audio` on a supported system. These overrides affect the graphical application only, not the audio engine or subsequent launches. Software rendering may increase CPU usage; the spectrum visualiser was not rendering on the physical Mint 22.3 test laptop and remains under investigation.
+In Alpha 5, Automatic renderer mode uses software OpenGL on X11 and leaves normal renderer selection on Wayland. Change the saved preference under Settings → Appearance → Graphics renderer, then restart the Control Centre. The audio engine need not be restarted.
+
+Use `WGPU_BACKEND=gl cfx-audio` to request OpenGL, or `WGPU_BACKEND=vulkan cfx-audio` on a supported system. Explicit `WGPU_BACKEND` takes precedence over the saved renderer preference; an existing `LIBGL_ALWAYS_SOFTWARE` value is preserved. The overrides are per-launch and affect graphical rendering, not DSP processing.
+
+Software rendering may increase CPU usage; the spectrum visualizer did not render on the physical Mint 22.3 software OpenGL test and remains under investigation.
 
 ## Status and monitoring
 

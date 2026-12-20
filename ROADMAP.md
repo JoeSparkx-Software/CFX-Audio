@@ -29,7 +29,7 @@
 - [x] Confirm automatic OpenGL environment selection on affected hardware
 - [ ] Verify packaged automatic software OpenGL selection after a fresh restart
 - [ ] Investigate missing spectrum visualiser during software OpenGL test
-- [ ] Test Linux Mint Wayland session
+- [x] Initial maintainer Wayland GUI test on the Mint laptop (wider validation pending)
 
 ## Beta development
 
@@ -72,28 +72,41 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Portable engine lifecycle infrastructure
 - [x] Arch Linux x86_64 package build infrastructure
 - [ ] Validate Arch Linux desktop compatibility
-- [ ] Validate AppImage on a clean system
+- [x] Community-reported Alpha 4 AppImage and DEB success on Kubuntu 26.10
+- [ ] Validate AppImage on a clean system without a native installation
 - [ ] Verify installation, upgrade, removal and audio restoration
-- [ ] Complete Alpha 4 release preparation
+- [x] Publish Alpha 4
 
-## Alpha 5: Applet management
+## Alpha 5: Applet management and appearance
 
-- [ ] Dedicated Applets section in application settings
-- [ ] Desktop environment detection
-- [ ] Compatible applet selection
-- [ ] Applet installation and running status
-- [ ] Start and stop controls
-- [ ] Persistent activation across desktop sessions
-- [ ] Architecture for community-developed desktop applets
+- [x] Dedicated Applets settings page
+- [x] Desktop and session detection
+- [x] Provider selection and compatibility metadata
+- [x] Native COSMIC installation and panel registration status
+- [x] Native COSMIC Start and Stop controls
+- [x] Persistent activation design using COSMIC panel configuration
+- [x] Community provider discovery without executing third-party commands
+- [x] Renderer preference: Automatic, Vulkan, OpenGL or Software OpenGL
+- [x] Automatic software OpenGL on X11 with compatibility notice
+- [x] Ten built-in colour themes and persistent preferences
+- [x] Shared palette infrastructure for Control Centre and COSMIC applet
+- [x] Neon-metallic CFX logo and Control Centre rebranding
+- [x] Dropdown borders, settings section hierarchy and window sizing
+- [x] Experimental native ARM64 CI and Debian packaging infrastructure
+- [ ] Packaged theme synchronisation and restart regression testing
+- [ ] Verify persistent COSMIC applet start/stop and placement on packaged build
+- [ ] Verify packaged X11 defaults on physical hardware and investigate visualizer
+- [ ] Test Alpha 5 ARM64 build on physical audio hardware
+- [ ] Final version bump, signed release assets and release approval
 
-## Post-applet compatibility and appearance polish
+## Post-Alpha 5 compatibility and appearance polish
 
-- [ ] Capability-based automatic graphics backend selection (prefer hardware Vulkan, use hardware OpenGL when more suitable)
-- [ ] Renderer preference in Appearance settings: Automatic, Vulkan, OpenGL or software OpenGL; apply on GUI restart without stopping the audio engine
-- [ ] Selectable application themes and built-in colour schemes
+- [ ] Broader desktop compatibility and audio stability testing
+- [ ] Explore capability-based graphics backend selection where useful
 - [ ] Explore custom accent colours and additional theme presets
-- [ ] Check contrast, readability and accessibility across themes and supported desktops
-- [ ] Refine visual consistency and desktop integration based on community feedback
+- [ ] Check contrast, readability and accessibility across themes and desktops
+- [ ] Refine desktop integration based on community feedback
+- [ ] Community-led lifecycle adapters for additional applet providers
 
 ## Future integrations (exploratory)
 
@@ -121,18 +134,17 @@ system-wide audio processing.
 | --- | --- |
 | DEB (x86_64) | Official native package |
 | RPM (x86_64) | Official native package |
-| Arch Linux (x86_64) | Native package under development |
+| Arch Linux (x86_64) | Experimental native package; desktop validation ongoing |
 | AppImage (x86_64) | Experimental portable distribution |
 | Flatpak | Not currently planned |
-| ARM64/AArch64 | Community-led development and hardware testing |
+| DEB (ARM64/AArch64) | Experimental native CI build; community hardware testing requested |
 
 Flatpak is not an active development target because of the additional
 complexities surrounding sandboxed system audio, persistent services
 and native desktop applet integration. Community-maintained solutions
 may be considered in the future.
 
-ARM64 support requires physical hardware testing and DSP validation
-before it can be considered a supported architecture.
+Native ARM64 compilation and automated tests have succeeded during initial CI development. Physical hardware audio, DSP and desktop validation are still required before ARM64 can be considered supported.
 
 Future work includes:
 

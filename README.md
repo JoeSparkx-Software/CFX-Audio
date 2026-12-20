@@ -67,29 +67,49 @@ CFX Audio would not have been possible without the open-source FxSound DSP engin
 
 ### Desktop integration
 
-- Native Rust/libcosmic graphical interface
-- Independent CFX Audio visual theme
+- Native Rust/libcosmic graphical application: **CFX Audio Control Centre**
+- Ten selectable colour themes with shared metallic SVG branding
+- Renderer selection and automatic X11 software OpenGL compatibility mode
 - Background audio engine
 - Audio enhancement continues when the GUI is closed
 - Optional startup at login
 - Configurable visualizer refresh and reduced motion mode
 - Stable and preview update channels
 - Native COSMIC panel applet
-- Shared CFX branding between the main interface and applet
+- Applet management with desktop detection, provider selection and persistent COSMIC panel registration
 
 ### Native COSMIC applet
 
 The optional native applet provides:
 
 - Enhancement enable/disable control
-- System volume and mute controls
+- System volume (0–150%) and mute controls
 - Physical output device selection
 - Factory and custom preset selection
-- Main application launch
+- Open Control Centre
 - About information
 
 The applet communicates with the existing background engine.
 It does not create a separate DSP processing instance.
+
+#### Adding the COSMIC applet
+
+Install a native CFX Audio package, then open **CFX Audio Control Centre → Settings → Applets**.
+
+1. Select **CFX Audio - Cosmic / Wayland** from the applet provider dropdown.
+2. Choose an available panel or dock.
+3. Select **Start applet** to register it with COSMIC.
+4. Select **Stop applet** to remove the registration, or **Refresh status** to read the current panel configuration.
+
+Registration is retained by COSMIC across desktop sessions. Stopping the applet does not stop audio processing. You can also add or remove it through COSMIC Settings → Panel or Dock → Applets. Applet integration is not included in portable AppImage mode.
+
+COSMIC/Wayland is the only officially managed applet backend. Community-developed integrations can advertise their compatibility for discovery, but require their own desktop management implementation. A detected desktop entry does not prove that a community applet is runnable.
+
+#### Colour themes
+
+Choose **Settings → General → Colour theme**. CFX Original is the default; alternatives are Cosmic, Mint, Ubuntu, Fedora, Arch, openSUSE, Debian, Crimson & Blue and Monochrome. These are CFX's own distro-inspired palettes, not official distribution themes.
+
+The Control Centre applies the palette after saving the preference, including the sliders, equalizer, spectrum visualizer and in-app logo. The native COSMIC applet reads the same saved preference. The application launcher uses the original pink/cyan metallic logo, while the applet's panel icon remains monochrome.
 
 ## How it works
 
@@ -100,7 +120,7 @@ flowchart LR
     A[Linux applications] --> B[CFX virtual audio device]
     B --> C[DSP processing]
     C --> D[Physical audio output]
-    E[Rust GUI] <-->|Local IPC| C
+    E[Control Centre] <-->|Local IPC| C
     F[COSMIC applet] <-->|Shared engine client| C
 ```
 
@@ -108,108 +128,103 @@ Closing the graphical interface does not stop audio processing. The interface ca
 
 ## Development status
 
-**Current public release: 0.1.0-alpha.4 — Public Alpha**
+CFX Audio is in public alpha. This documentation covers the Alpha 5 feature set; check [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases) for the latest published version. CI artifacts are development builds, not approved or signed public releases.
 
-Alpha 4 introduces the native COSMIC applet, shared graphical
-theme and expanded Linux distribution packages.
+Alpha 5 adds native COSMIC applet management, a provider-discovery registry, selectable colour themes, neon-metallic branding, the Control Centre name, explicit renderer preferences and experimental ARM64 Debian packaging infrastructure.
 
-Alpha 5 will introduce integrated applet management within the
-main CFX Audio application.
-
-Development CI artifacts are not equivalent to approved public releases.
-
-CFX Audio is undergoing community testing. The core audio engine,
-graphical interface, presets, equalizer and system audio integration
-are operational.
-
-Alpha releases may contain bugs and compatibility issues. Feedback
-from the Linux community is particularly welcome.
+The core audio engine, graphical controls, presets, equalizer and PipeWire integration are operational. Alpha releases may contain bugs; wider hardware and desktop validation is ongoing.
 
 ### Desktop compatibility
 
 | Environment | Testing status |
 | --- | --- |
-| Pop!_OS / COSMIC | Primary development and testing environment |
-| Ubuntu / GNOME | Successfully tested |
-| Kubuntu / KDE Plasma | Successfully tested following icon compatibility fixes |
-| Fedora / KDE Plasma | Successfully tested |
-| Linux Mint / Cinnamon (X11) | Physical Mint 22.3 hardware: controls and taskbar icon verified; software OpenGL resolves observed corruption; spectrum visualiser not rendering in compatibility mode |
+| Pop!_OS / COSMIC | Primary development environment; native applet available |
+| Ubuntu / GNOME | Previously tested |
+| Kubuntu / KDE Plasma | Community report: Alpha 4 DEB and AppImage working on Kubuntu 26.10 |
+| Fedora / KDE Plasma | Previously tested |
+| Linux Mint / Cinnamon (X11) | Physical Mint 22.3 legacy Radeon laptop: software OpenGL corrected observed graphical corruption; spectrum visualizer did not render in that test |
+| Linux Mint / Cinnamon (Wayland) | Later maintainer test reported working GUI on the laptop |
 
-Testing across additional hardware and distributions is ongoing. A mouse interaction issue was previously observed in an X11 virtual machine, but was not reproduced on the physical Mint 22.3 laptop. Wayland on Mint has not yet been verified.
+These reports are not a guarantee for every hardware configuration or Alpha 5 build. Applet support is separate from Control Centre compatibility.
 
-### Legacy graphics troubleshooting
+### Graphics compatibility
 
-On a physical Linux Mint 22.3 Cinnamon/X11 laptop with AMD Radeon R4/R5 graphics and the legacy `radeon` kernel driver, GUI corruption persisted intermittently with hardware OpenGL, including after a fresh reboot. Software OpenGL rendered the interface correctly, with a slightly slower launch but responsive controls.
+**Wayland is the preferred session.** Under Automatic renderer mode, Alpha 5 selects software OpenGL on X11 and leaves the normal renderer selection in place on Wayland. A compatibility notice appears when software mode is automatically activated on X11, unless explicitly overridden.
 
-Alpha.3 automatically selects software OpenGL when every detected DRM card uses the legacy Radeon driver. Unknown, mixed and newer GPU configurations keep the normal renderer selection. Explicit `WGPU_BACKEND` or `LIBGL_ALWAYS_SOFTWARE` settings are respected.
+Go to **Settings → Appearance → Graphics renderer** to choose Automatic, Vulkan, OpenGL or Software OpenGL. Restart only the Control Centre to apply a change; background audio processing can continue.
 
-To reproduce the tested workaround manually after closing the GUI:
+Explicit launch overrides remain available:
 
 ```bash
 LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl cfx-audio
+WGPU_BACKEND=gl cfx-audio
+WGPU_BACKEND=vulkan cfx-audio
 ```
 
-To test hardware OpenGL explicitly, use `WGPU_BACKEND=gl cfx-audio`. These per-launch overrides do not change the background audio engine. The Cinnamon taskbar icon was verified on the physical laptop after adding `StartupWMClass=cfx-audio`.
-
-**Known limitation:** The spectrum visualiser did not render during the software OpenGL test on this laptop. The cause is not yet confirmed; visualiser investigation is deferred. Wider graphics and audio testing remains ongoing.
-
-If reporting a graphics issue, include your distribution, session type and graphics details:
-
-```bash
-cat /etc/os-release; echo "$XDG_SESSION_TYPE"; inxi -Gxx
-```
-
-The `inxi` utility may need to be installed on other distributions.
+Hardware OpenGL or Vulkan may not work on every system. Software rendering may have higher CPU usage or visualizer limitations. See [development documentation](docs/DEVELOPMENT.md) for diagnostics.
 
 ### Planned development
 
-- Community alpha and beta testing
-- Extended audio stability and hardware compatibility testing
-- Complete native COSMIC applet management and lifecycle testing
-- Optional community-developed applets for other desktop environments
-- Arch Linux package validation
-- Experimental AppImage testing
-- Continued renderer compatibility and appearance improvements
+- Extended audio stability, hardware and desktop compatibility testing
+- Community-maintained applets for other desktops
+- Additional Arch and AppImage lifecycle validation
+- Physical ARM64 hardware and DSP testing
+- Continued Wayland-first compatibility and visualizer investigation
 
-Flatpak is not currently planned. ARM64 development is welcome
-where community contributors can provide suitable hardware testing.
-
-See the [project roadmap](ROADMAP.md) for further details.
+Flatpak is not currently planned. See the [project roadmap](ROADMAP.md) and [testing guide](docs/TESTING.md) for verification priorities and how to help.
 
 ## Installation
 
 Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases).
 
-Alpha 4 provides native x86_64 packages and experimental distribution formats.
+| Distribution format | Architecture | Status |
+| --- | --- | --- |
+| DEB | amd64 (x86_64) | Official native package |
+| RPM | x86_64 | Official native package |
+| Arch Linux package | x86_64 | Experimental; desktop validation ongoing |
+| AppImage | x86_64 | Experimental portable package |
+| DEB | arm64 (AArch64) | Experimental build target; native hardware testing needed |
 
-| Distribution format | Status |
-| --- | --- |
-| DEB | Official native package |
-| RPM | Official native package |
-| Arch Linux package | Available; desktop validation ongoing |
-| AppImage | Experimental portable package |
-
-All current build targets use x86_64.
-
-See [packaging documentation](docs/PACKAGING.md) for development
-artifacts, portable-mode limitations and additional formats.
+Download only packages available for your architecture on the release page. ARM64 builds are not yet confirmed on physical ARM64 audio hardware. See [packaging documentation](docs/PACKAGING.md) for limitations.
 
 ### Ubuntu, Pop!_OS and compatible Debian-based distributions
 
+After verifying the release checksums, run the applicable command from a directory containing a single matching package:
+
 ```bash
-sudo apt install ./cfx-audio_0.1.0~alpha4_amd64.deb
+sudo apt install ./cfx-audio_*_amd64.deb
+```
+
+For an experimental ARM64 release asset, if available:
+
+```bash
+sudo apt install ./cfx-audio_*_arm64.deb
 ```
 
 ### Fedora
 
-Import the release signing key after verifying its fingerprint as
-described below.
+Import the release signing key after verifying its fingerprint as described below.
 
 ```bash
 sudo rpmkeys --import RPM-GPG-KEY-CFXAudio.asc
-rpmkeys --checksig cfx-audio-0.1.0-0.1.alpha4.fc44.x86_64.rpm
-sudo dnf install ./cfx-audio-0.1.0-0.1.alpha4.fc44.x86_64.rpm
+rpmkeys --checksig cfx-audio-*.x86_64.rpm
+sudo dnf install ./cfx-audio-*.x86_64.rpm
 ```
+
+### Arch Linux (experimental)
+
+```bash
+sudo pacman -U ./cfx-audio-*-x86_64.pkg.tar.zst
+```
+
+### AppImage (experimental)
+
+```bash
+chmod +x ./CFX-Audio-*-x86_64.AppImage
+./CFX-Audio-*-x86_64.AppImage
+```
+
+The AppImage uses host PipeWire and systemd user services; it is not a sandbox. It does not install the native COSMIC applet or support automatic engine startup at login. Keep the AppImage at a stable path while its engine is running.
 
 ### Release authenticity and integrity
 
@@ -310,8 +325,8 @@ whenever its audio engine starts.
 
 Optionally enable **Start at login** under General settings.
 
-Closing the graphical interface does not stop audio enhancement.
-Stopping the audio engine restores the previous system output.
+Closing the Control Centre or removing a panel applet does not stop audio enhancement.
+Stopping the audio engine normally restores the previous system output.
 
 ## Contributing
 
@@ -360,8 +375,9 @@ CFX Audio originates from the open-source FxSound project, but is not a direct r
 - Automated native and Rust testing
 - Native COSMIC applet implementation
 - Desktop-independent applet controller
-- Shared graphical theme
-- Arch and experimental AppImage packaging infrastructure
+- Shared graphical theme and configurable colour palettes
+- Desktop applet provider discovery and COSMIC management
+- Arch, experimental AppImage and ARM64 Debian packaging infrastructure
 
 CFX Audio builds upon its upstream foundations while providing a separately developed Linux application and user experience. It is an independent open-source project and is not the official Windows FxSound application.
 

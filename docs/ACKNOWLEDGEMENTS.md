@@ -64,3 +64,10 @@ desktop integration.
 
 We are grateful to the original developers and community
 contributors whose work made this project possible.
+
+## Community testing
+
+Thank you to the Linux community members who have tried early builds,
+reported compatibility results and provided feedback through GitHub,
+Facebook and Discord. Independent reports help guide distribution
+support and desktop integration.
