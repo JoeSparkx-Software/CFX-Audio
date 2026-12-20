@@ -1,0 +1,171 @@
+name: CFX Audio ARM64 (Experimental)
+
+on:
+  push:
+    branches:
+      - feature/arm64-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  arm64:
+    name: Native ARM64 build and package
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_BUILD_JOBS: 2
+      DEB_MAINTAINER: "JoeSparkx Software <90148778+JoeSparkx@users.noreply.github.com>"
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify native ARM64 environment
+        run: |
+          uname -a
+          lscpu
+          dpkg --print-architecture
+
+          test "$(uname -m)" = "aarch64"
+          test "$(dpkg --print-architecture)" = "arm64"
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            pkg-config \
+            dpkg-dev \
+            desktop-file-utils \
+            binutils \
+            libpipewire-0.3-dev \
+            libsystemd-dev \
+            nlohmann-json3-dev \
+            libwayland-dev \
+            libxkbcommon-dev \
+            libfontconfig1-dev \
+            libfreetype6-dev \
+            libdbus-1-dev
+
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable \
+            --profile minimal \
+            --component rustfmt \
+            --component clippy
+
+          rustup default stable
+          rustc -vV
+          cargo --version
+
+      - name: Configure native DSP engine
+        run: |
+          cmake -S linux -B build-package-native \
+            -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DCAFX_FACTORY_PRESET_DIR=/usr/share/cfx-audio/presets/factory
+
+      - name: Build native DSP engine
+        run: |
+          cmake --build build-package-native --parallel 2
+
+      - name: Run native engine tests
+        run: |
+          ctest --test-dir build-package-native \
+            --output-on-failure \
+            --no-tests=error
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run ARM64 Clippy checks
+        run: |
+          cargo clippy --workspace --all-targets \
+            --release --locked -- -D warnings
+
+      - name: Run native ARM64 Rust tests
+        run: |
+          cargo test --workspace --release --locked
+
+      - name: Build graphical application and applet
+        run: |
+          cargo build --release --locked \
+            -p cfx-audio \
+            -p cfx-applet-cosmic
+
+      - name: Stage application
+        run: |
+          STAGE="$(mktemp -d "$RUNNER_TEMP/cfx-arm64.XXXXXX")"
+
+          DESTDIR="$STAGE" cmake --install build-package-native
+
+          ./packaging/stage-desktop.sh "$STAGE"
+
+          desktop-file-validate \
+            "$STAGE/usr/share/applications/"*.desktop
+
+          echo "STAGE=$STAGE" >> "$GITHUB_ENV"
+
+      - name: Verify ARM64 executable architecture
+        run: |
+          for binary in \
+            usr/bin/cfx-audio \
+            usr/bin/cfx-applet-cosmic \
+            usr/bin/cfx-audio-cli \
+            usr/libexec/cfx-audio/cafx_audio_runner
+          do
+            echo "=== $binary ==="
+
+            readelf -h "$STAGE/$binary"
+
+            readelf -h "$STAGE/$binary" |
+              grep -E 'Machine:.*AArch64'
+          done
+
+      - name: Generate ARM64 Debian package
+        run: |
+          VERSION="$(python3 packaging/package-version.py deb)"
+
+          ./packaging/debian/build-deb.sh \
+            "$STAGE" "$VERSION"
+
+      - name: Verify ARM64 package
+        run: |
+          DEB="$(find dist -maxdepth 1 \
+            -name '*_arm64.deb' -print -quit)"
+
+          test -n "$DEB"
+          test "$(dpkg-deb -f "$DEB" Architecture)" = "arm64"
+
+          dpkg-deb --info "$DEB"
+          dpkg-deb --contents "$DEB"
+
+          apt-get -s install "./$DEB"
+
+          cd dist
+          sha256sum *.deb > SHA256SUMS
+
+      - name: Upload experimental ARM64 package
+        uses: actions/upload-artifact@v7
+        with:
+          name: cfx-audio-debian-arm64-experimental
+          path: |
+            dist/*_arm64.deb
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
