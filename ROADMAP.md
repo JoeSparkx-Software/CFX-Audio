@@ -97,7 +97,9 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Verify persistent COSMIC applet start/stop and placement on packaged build
 - [ ] Verify packaged X11 defaults on physical hardware and investigate visualizer
 - [ ] Test Alpha 5 ARM64 build on physical audio hardware
-- [ ] Final version bump, signed release assets and release approval
+- [x] Final version bump, signed release assets and release approval
+- [x] Publish Alpha 5
+- [x] Extend release signing infrastructure for ARM64 packages
 
 ## Post-Alpha 5 compatibility and appearance polish
 

@@ -6,8 +6,8 @@ umask 022
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-if [[ $# -ne 4 ]]; then
-    echo "Usage: $0 <deb-dir> <rpm-dir> <arch-dir> <appimage-dir>"
+if [[ $# -lt 4 || $# -gt 5 ]]; then
+    echo "Usage: $0 <deb-dir> <rpm-dir> <arch-dir> <appimage-dir> [arm64-deb-dir]"
     exit 1
 fi
 
@@ -24,10 +24,23 @@ APPIMAGE_DIR="$(realpath -e -- "$4")"
 
 shopt -s nullglob
 
-DEBS=("$DEB_DIR"/*.deb)
+DEBS=("$DEB_DIR"/*_amd64.deb)
 RPMS=("$RPM_DIR"/*.rpm)
 ARCHS=("$ARCH_DIR"/*.pkg.tar.zst)
 APPIMAGES=("$APPIMAGE_DIR"/*.AppImage)
+
+ARM64_DEBS=()
+
+if [[ $# -eq 5 ]]; then
+    ARM64_DIR="$(realpath -e -- "$5")"
+    ARM64_DEBS=("$ARM64_DIR"/*_arm64.deb)
+
+    if [[ ${#ARM64_DEBS[@]} -ne 1 ]]; then
+        echo "Expected exactly one ARM64 Debian package"
+        exit 1
+    fi
+fi
+
 
 if [[ ${#DEBS[@]} -ne 1 ||
       ${#RPMS[@]} -ne 1 ||
@@ -55,11 +68,25 @@ verify_artifact "$RPM_DIR" "${RPMS[0]}"
 verify_artifact "$ARCH_DIR" "${ARCHS[0]}"
 verify_artifact "$APPIMAGE_DIR" "${APPIMAGES[0]}"
 
+EXPECTED_VERSION="$(python3 "$ROOT/packaging/package-version.py" deb)"
+
+test "$(dpkg-deb -f "${DEBS[0]}" Architecture)" = "amd64"
+test "$(dpkg-deb -f "${DEBS[0]}" Version)" = "$EXPECTED_VERSION"
+
+if [[ ${#ARM64_DEBS[@]} -eq 1 ]]; then
+    verify_artifact "$ARM64_DIR" "${ARM64_DEBS[0]}"
+
+    test "$(dpkg-deb -f "${ARM64_DEBS[0]}" Architecture)" = "arm64"
+    test "$(dpkg-deb -f "${ARM64_DEBS[0]}" Version)" = "$EXPECTED_VERSION"
+fi
+
+
 mkdir -p "$ROOT/dist"
 
 OUT="$(mktemp -d "$ROOT/dist/signed-release.XXXXXX")"
 
 cp "${DEBS[0]}" \
+   "${ARM64_DEBS[@]}" \
    "${RPMS[0]}" \
    "${ARCHS[0]}" \
    "${APPIMAGES[0]}" \
