@@ -12,10 +12,9 @@ PipeWire replacement for the WASAPI sndDevices layer + fxvad virtual driver:
   IAudioRenderClient   -> playback pw_stream target=<real node.name>, node.dont-reconnect +
                           node.dont-fallback (device gone => silence + wait, per plan §4).
   SetDefaultEndpoint   -> default metadata default.configured.audio.sink, fallback wpctl.
-  Volume               -> Mode A (see DECISIONS): mirror fxsound sink volumes -> real sink
-                          (event-driven via node Props subscription, debounced, one-way);
-                          monitor.channel-volumes=false keeps the monitor pre-volume so no
-                          capture division is needed. B-mode divide deferred pending spike.
+  Volume               -> Synchronise the selected physical sink and CFX controls only
+                          while CFX is the default sink. Adopt physical volume first.
+                          The monitor is pre-volume; playback applies no second gain.
   previous_sink        -> XDG_STATE_HOME/fxsound/previous_sink; restore only if the current
                           default is still fxsound; crash: non-lingering sink vanishes and
                           WirePlumber falls back (linger=false semantics confirmed in spike).
@@ -32,9 +31,11 @@ the __linux__ body.
 #include <pipewire/extensions/metadata.h>
 #include <spa/param/audio/format-utils.h>
 #include <spa/param/props.h>
+#include <spa/param/route.h>
 #include <spa/utils/result.h>
 #include <spa/utils/json.h>
 #include <algorithm>
+#include <optional>
 #include <atomic>
 #include <cmath>
 #include <chrono>
@@ -72,8 +73,8 @@ std::vector<float> g_capRing, g_playRing;
 std::atomic<size_t> g_capW{0}, g_capR{0}, g_playW{0}, g_playR{0};
 std::atomic<bool> g_muted{false};
 
-// Virtual sink listening volume.
-// Never written to physical audio hardware.
+// Reported virtual volume; playback uses the physical sink for listening gain.
+// The mute gate stays closed until routing and volume are synchronised.
 static_assert(std::atomic<float>::is_always_lock_free);
 
 std::atomic<float> g_volumeLeft{0.0f};
@@ -219,8 +220,52 @@ struct SinkInfo {
   std::string nodeName;
   std::string description;
   uint32_t nodeId = 0;
+  uint32_t deviceId = SPA_ID_INVALID;
+  int32_t profileDevice = -1;
   bool isVirtual = false;
 };
+
+// All volume negotiation runs on the PipeWire control loop, never its RT callback.
+struct SinkVolume {
+  std::vector<float> channels;
+  bool muted = true;
+  bool muteKnown = false;
+  bool known() const { return !channels.empty() && muteKnown; }
+};
+
+bool sameVolume(const SinkVolume& a, const SinkVolume& b) {
+  if (!a.known() || !b.known() || a.muted != b.muted ||
+      a.channels.size() != b.channels.size()) return false;
+  for (size_t i = 0; i < a.channels.size(); ++i)
+    if (std::abs(a.channels[i] - b.channels[i]) >
+        0.000001f * std::max(1.0f, std::max(a.channels[i], b.channels[i])))
+      return false;
+  return true;
+}
+
+float peakVolume(const SinkVolume& state) {
+  return state.channels.empty() ? 0.0f :
+      *std::max_element(state.channels.begin(), state.channels.end());
+}
+
+// Keep a device's channel count. For non-stereo sinks preserve the existing
+// channel ratios when changing its master volume.
+SinkVolume projectVolume(const SinkVolume& source, const SinkVolume& destination) {
+  SinkVolume result = destination;
+  result.muted = source.muted;
+  result.muteKnown = source.muteKnown;
+  if (source.channels.size() == destination.channels.size()) {
+    result.channels = source.channels;
+  } else if (destination.channels.size() == 2) {
+    result.channels.assign(2, peakVolume(source));
+  } else {
+    const float oldPeak = peakVolume(destination);
+    const float newPeak = peakVolume(source);
+    for (auto& v : result.channels)
+      v = oldPeak > 0.0f ? v / oldPeak * newPeak : newPeak;
+  }
+  return result;
+}
 
 struct PwState {
   bool libraryInitialised = false;
@@ -244,6 +289,17 @@ struct PwState {
   struct spa_hook fxNodeListener{};
   pw_node* realNode = nullptr;        // current real output node
   struct spa_hook realNodeListener{};
+  pw_device* realDevice = nullptr;
+  struct spa_hook realDeviceListener{};
+  uint32_t realDeviceId = SPA_ID_INVALID;
+  int32_t profileDevice = -1;
+  int32_t routeIndex = -1;
+  int routeDiscoverySeq = -1;
+  int volumeWriteSeq = -1;
+  bool routeDiscoveryComplete = true;
+  bool routeSubscribed = false;
+  bool realNodeInfoSeen = false;
+  SinkVolume nodeVolume;
   std::string realNodeName;
   std::string previousOutputName;
 
@@ -261,20 +317,11 @@ struct PwState {
   std::atomic<bool> streamError{false};
   std::atomic<bool> shuttingDown{false};
 
-  // volume mirror (Mode A): last fxsound sink volume seen via Props events
-  float lastFxVol[8] = {1.0f, 1.0f};
-  int lastFxVolCount = 2;
-  bool lastFxMute = false;
-  bool fxVolumeKnown = false;
-
-  // bidirectional volume sync: last real sink volume and cooldown tracking
-  float lastRealVol[8] = {1.0f, 1.0f};
-  int lastRealVolCount = 2;
-  bool lastRealMute = false;
-  bool realVolumeKnown = false;
-
-  std::chrono::steady_clock::time_point lastRealWriteTime{};
-  std::chrono::steady_clock::time_point lastFxWriteTime{};
+  SinkVolume fxVolume;
+  SinkVolume realVolume;
+  std::optional<SinkVolume> pendingFx;
+  std::optional<SinkVolume> pendingReal;
+  std::optional<SinkVolume> sentFxRequest;
 
   // atomics block copy assignment; clear by hand
   void reset() {
@@ -289,16 +336,25 @@ struct PwState {
     reg = nullptr; regProxy = nullptr;
     meta = nullptr; metaProxy = nullptr;
     sinkProxy = nullptr; fxNode = nullptr; realNode = nullptr;
+    realDevice = nullptr;
+    realDeviceId = SPA_ID_INVALID;
+    profileDevice = routeIndex = -1;
+    routeDiscoverySeq = -1;
+    volumeWriteSeq = -1;
+    routeDiscoveryComplete = true;
+    routeSubscribed = false;
+    realNodeInfoSeen = false;
+    nodeVolume = {};
     capStream = playStream = nullptr;
     sinks.clear(); fxsoundNodeId = 0;
     defaultSinkName.clear(); prevSink.clear(); realNodeName.clear();
     previousOutputName.clear();
     coreConnected.store(false); streamError.store(false); shuttingDown.store(false);
-    for (auto& v : lastFxVol) v = 1.0f;
-    lastFxVolCount = 2; lastFxMute = false; fxVolumeKnown = false;
-    for (auto& v : lastRealVol) v = 1.0f;
-    lastRealVolCount = 2; lastRealMute = false; realVolumeKnown = false;
-    lastRealWriteTime = {}; lastFxWriteTime = {};
+    fxVolume = {};
+    realVolume = {};
+    pendingFx.reset();
+    pendingReal.reset();
+    sentFxRequest.reset();
   }
 };
 
@@ -307,6 +363,11 @@ static PwDeviceCb g_cb;
 void destroyStreams();
 bool makePlaybackStream();
 bool setDefaultMeta(const std::string& nodeName);
+void updateVolumeRouting();
+void bindRealVolume();
+void clearRealVolume();
+void finishRouteDiscovery(int seq);
+void finishPhysicalWrite(int seq);
 
 void flushBuffersInternal() {
   g_capFlushRequested.store(true, std::memory_order_release);
@@ -375,8 +436,10 @@ bool recoverDisconnectedOutput() {
 
 // ---- core / registry / metadata events ----
 
-void onCoreDone(void*, uint32_t, int) {
+void onCoreDone(void*, uint32_t, int seq) {
   g.coreConnected.store(true, std::memory_order_relaxed);
+  finishRouteDiscovery(seq);
+  finishPhysicalWrite(seq);
 }
 
 void onCoreError(void*, uint32_t id, int seq, int res, const char* message) {
@@ -411,6 +474,9 @@ void registryGlobal(void*, uint32_t id, uint32_t, const char* type, uint32_t, co
       s.nodeName = nodeName;
       s.description = desc ? desc : nodeName;
       s.nodeId = id;
+      if (devId) s.deviceId = (uint32_t)std::strtoul(devId, nullptr, 10);
+      if (const char* profile = spa_dict_lookup(props, "card.profile.device"))
+        s.profileDevice = (int32_t)std::strtol(profile, nullptr, 10);
       s.isVirtual = (devId == nullptr) || (nodeVirt && (strcmp(nodeVirt, "true") == 0 || strcmp(nodeVirt, "1") == 0));
       bool isFx = (s.nodeName == kFxNodeName);
       g.sinks[id] = s;
@@ -439,7 +505,10 @@ void registryGlobal(void*, uint32_t id, uint32_t, const char* type, uint32_t, co
               bool configured = strcmp(key, "default.configured.audio.sink") == 0;
               if (effective || configured) {
                 std::string name2 = jsonNameValue(value);
-                if (effective) g.defaultSinkName = name2;
+                if (effective && g.defaultSinkName != name2) {
+                  g.defaultSinkName = name2;
+                  updateVolumeRouting();
+                }
                 if (g_verbose) printf("[pw] metadata %s -> '%s'\n", key, name2.c_str());
               }
             }
@@ -455,6 +524,9 @@ void registryGlobal(void*, uint32_t id, uint32_t, const char* type, uint32_t, co
 
 void registryGlobalRemove(void*, uint32_t id) {
   if (g.shuttingDown.load()) return;
+  if (id == g.realDeviceId && id != SPA_ID_INVALID) {
+    clearRealVolume();
+  }
   auto it = g.sinks.find(id);
   if (it == g.sinks.end()) return;
   bool isFx = (it->second.nodeName == kFxNodeName);
@@ -468,11 +540,7 @@ void registryGlobalRemove(void*, uint32_t id) {
       pw_stream_destroy(g.playStream);
       g.playStream = nullptr;
     }
-    if (g.realNode) {
-      spa_hook_remove(&g.realNodeListener);
-      pw_proxy_destroy((pw_proxy*)g.realNode);
-      g.realNode = nullptr;
-    }
+    clearRealVolume();
     flushBuffersInternal();
 
     if (g.startupComplete && !g.shuttingDown.load())
@@ -484,105 +552,339 @@ void registryGlobalRemove(void*, uint32_t id) {
   }
 }
 
-// ---- bi-directional volume mirror ----
+// ---- Physical master volume (control loop only) ----
 
-// ---- Independent virtual sink volume ----
-
-void onFxNodeParam(
-    void*, int, uint32_t id,
-    uint32_t, uint32_t,
-    const struct spa_pod* param)
-{
-  if (id != SPA_PARAM_Props || !param
-      || g.shuttingDown.load())
-    return;
-
-  float left = g_volumeLeft.load();
-  float right = g_volumeRight.load();
-
-  bool mute = g_volumeMute.load();
-
-  float scalar = -1.0f;
-  bool hasChannels = false;
-  bool hasMute = false;
-
+bool readVolume(const spa_pod* param, SinkVolume& state) {
+  bool found = false;
   const spa_pod_prop* p;
-  const spa_pod_object* obj =
-      (const spa_pod_object*)param;
-
+  const auto* obj = (const spa_pod_object*)param;
   SPA_POD_OBJECT_FOREACH(obj, p) {
     if (p->key == SPA_PROP_mute) {
       bool value = false;
-
-      if (spa_pod_get_bool(
-              &p->value, &value) == 0) {
-        mute = value;
-        hasMute = true;
+      if (spa_pod_get_bool(&p->value, &value) == 0) {
+        state.muted = value;
+        state.muteKnown = true;
+        found = true;
       }
-    }
-    else if (p->key == SPA_PROP_channelVolumes) {
+    } else if (p->key == SPA_PROP_channelVolumes) {
       uint32_t count = 0;
-
-      const float* values =
-          (const float*)spa_pod_get_array(
-              &p->value, &count);
-
-      if (values && count > 0
-          && std::isfinite(values[0])
-          && std::isfinite(
-              values[count > 1 ? 1 : 0])) {
-        left = values[0];
-        right = values[count > 1 ? 1 : 0];
-
-        hasChannels = true;
-      }
-    }
-    else if (p->key == SPA_PROP_volume) {
-      float value = -1.0f;
-
-      if (spa_pod_get_float(
-              &p->value, &value) == 0
-          && std::isfinite(value)
-          && value >= 0.0f) {
-        scalar = value;
+      const auto* values = (const float*)spa_pod_get_array(&p->value, &count);
+      if (values && count > 0 && count <= SPA_AUDIO_MAX_CHANNELS &&
+          std::all_of(values, values + count, [](float v) {
+            return std::isfinite(v) && v >= 0.0f;
+          })) {
+        state.channels.assign(values, values + count);
+        found = true;
       }
     }
   }
+  return found;
+}
 
-  // Channel volumes take precedence over scalar volume.
-  // They are already linear gain values.
-  if (!hasChannels && scalar >= 0.0f) {
-    left = scalar;
-    right = scalar;
-  }
+bool writeVolume(pw_node* node, const SinkVolume& value) {
+  if (!node || !value.known()) return false;
+  uint8_t buf[1024];
+  spa_pod_builder b;
+  spa_pod_frame f;
+  spa_pod_builder_init(&b, buf, sizeof(buf));
+  spa_pod_builder_push_object(&b, &f, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+  spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
+  spa_pod_builder_bool(&b, value.muted);
+  spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
+  spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float,
+                        (uint32_t)value.channels.size(), value.channels.data());
+  const auto* pod = (const spa_pod*)spa_pod_builder_pop(&b, &f);
+  return pod && pw_node_set_param(node, SPA_PARAM_Props, 0, pod) >= 0;
+}
 
-  if (!hasChannels && scalar < 0.0f && !hasMute)
+// Hardware-backed sinks with an active route must be controlled through
+// SPA_PARAM_Route, not the node's independent software channel volumes.
+bool writePhysicalVolume(const SinkVolume& value) {
+  if (!g.routeDiscoveryComplete || !value.known()) return false;
+  if (g.routeIndex < 0)
+    return writeVolume(g.realNode, value);
+  if (!g.realDevice || g.profileDevice < 0) return false;
+
+  uint8_t buf[2048];
+  spa_pod_builder b;
+  spa_pod_frame route, props;
+  spa_pod_builder_init(&b, buf, sizeof(buf));
+  spa_pod_builder_push_object(&b, &route, SPA_TYPE_OBJECT_ParamRoute, SPA_PARAM_Route);
+  spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_index, 0);
+  spa_pod_builder_int(&b, g.routeIndex);
+  spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_device, 0);
+  spa_pod_builder_int(&b, g.profileDevice);
+  spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_props, 0);
+  spa_pod_builder_push_object(&b, &props, SPA_TYPE_OBJECT_Props, SPA_PARAM_Props);
+  spa_pod_builder_prop(&b, SPA_PROP_channelVolumes, 0);
+  spa_pod_builder_array(&b, sizeof(float), SPA_TYPE_Float,
+                        (uint32_t)value.channels.size(), value.channels.data());
+  spa_pod_builder_prop(&b, SPA_PROP_mute, 0);
+  spa_pod_builder_bool(&b, value.muted);
+  spa_pod_builder_pop(&b, &props);
+  spa_pod_builder_prop(&b, SPA_PARAM_ROUTE_save, 0);
+  spa_pod_builder_bool(&b, true);
+  const auto* pod = (const spa_pod*)spa_pod_builder_pop(&b, &route);
+
+  if (g_verbose)
+    printf("[pw] physical route volume: device=%u route=%d profile-device=%d gain=%.6f mute=%d\n",
+           g.realDeviceId, g.routeIndex, g.profileDevice, peakVolume(value), (int)value.muted);
+  return pod && pw_device_set_param(g.realDevice, SPA_PARAM_Route, 0, pod) >= 0;
+}
+
+void updateVolumeGate() {
+  const bool ready = g.routeDiscoveryComplete && g.volumeMirrorEnabled && g.fxVolume.known() &&
+      g.realVolume.known() && !g.pendingFx && !g.pendingReal &&
+      !g.realVolume.muted && !g.fxVolume.muted;
+  g_volumeMute.store(!ready, std::memory_order_release);
+}
+
+void adoptPhysicalVolume() {
+  // The physical sink is authoritative at startup, reactivation, and device
+  // changes. Never push a stale virtual volume to newly connected hardware.
+  if (!g.routeDiscoveryComplete || !g.volumeMirrorEnabled || !g.fxVolume.known() ||
+      !g.realVolume.known() || g.pendingReal || g.pendingFx) {
+    updateVolumeGate();
     return;
+  }
+  auto desired = projectVolume(g.realVolume, g.fxVolume);
+  if (!sameVolume(desired, g.fxVolume)) {
+    g_volumeMute.store(true);
+    if (writeVolume(g.fxNode, desired))
+      g.pendingFx = std::move(desired);
+    else {
+      fprintf(stderr, "[pw] virtual volume synchronisation rejected; output muted\n");
+      return;
+    }
+  }
+  updateVolumeGate();
+}
 
-  // Use a gentler listening-volume response.
-  // Preserve zero volume and unity gain.
-  left = std::cbrt(std::clamp(left, 0.0f, 1.0f));
-  right = std::cbrt(std::clamp(right, 0.0f, 1.0f));
-
-  const float oldLeft = g_volumeLeft.exchange(left);
-  const float oldRight = g_volumeRight.exchange(right);
-  const bool oldMute = g_volumeMute.exchange(mute);
-
-  if (g_verbose &&
-      (oldLeft != left ||
-       oldRight != right ||
-       oldMute != mute)) {
-    printf(
-        "[pw] software volume: L=%.6f R=%.6f mute=%d\n",
-        left, right, (int)mute);
+void sendVirtualVolume() {
+  if (!g.routeDiscoveryComplete || !g.volumeMirrorEnabled || !g.realVolume.known() ||
+      !g.fxVolume.known() || g.pendingFx || g.pendingReal) return;
+  auto desired = projectVolume(g.fxVolume, g.realVolume);
+  // Normal UI range ends at 150%; retain the existing physical level when
+  // merely adopting it, but bound a new virtual request.
+  for (auto& v : desired.channels) v = std::min(v, 3.375f);
+  if (sameVolume(desired, g.realVolume)) {
+    adoptPhysicalVolume();
+    return;
+  }
+  g_volumeMute.store(true);
+  if (writePhysicalVolume(desired)) {
+    g.pendingReal = std::move(desired);
+    g.sentFxRequest = g.fxVolume;
+    if (g.routeIndex >= 0)
+      pw_device_enum_params(g.realDevice, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+    else
+      pw_node_enum_params(g.realNode, 0, SPA_PARAM_Props, 0, UINT32_MAX, nullptr);
+    g.volumeWriteSeq = pw_core_sync(g.core, PW_ID_CORE, 0);
+  } else {
+    fprintf(stderr, "[pw] physical volume request rejected; output muted\n");
   }
 }
 
-void onFxNodeInfo(void*, const pw_node_info* info) {
-  if (!info || !g.fxNode) return;
-  // (Re)subscribe to Props on every info change; idempotent.
-  uint32_t paramId = SPA_PARAM_Props;
-  pw_node_subscribe_params(g.fxNode, &paramId, 1);
+void updateVolumeRouting() {
+  g.volumeWriteSeq = -1;
+  g.volumeMirrorEnabled = g.defaultSinkName == kFxNodeName;
+  g_volumeMute.store(true);
+  g.pendingFx.reset();
+  g.pendingReal.reset();
+  g.sentFxRequest.reset();
+  adoptPhysicalVolume();
+}
+
+void onFxNodeParam(void*, int, uint32_t id, uint32_t, uint32_t,
+                   const spa_pod* param) {
+  if (id != SPA_PARAM_Props || !param || g.shuttingDown.load()) return;
+  const auto previous = g.fxVolume;
+  if (!readVolume(param, g.fxVolume) || !g.fxVolume.known()) return;
+  g_volumeLeft.store(g.fxVolume.channels[0]);
+  g_volumeRight.store(g.fxVolume.channels[g.fxVolume.channels.size() > 1 ? 1 : 0]);
+  if (!g.volumeMirrorEnabled || !g.realVolume.known()) return;
+  if (g.pendingFx) {
+    // Acknowledge our write, never treat its echo as a new hardware request.
+    if (sameVolume(g.fxVolume, *g.pendingFx)) {
+      g.pendingFx.reset();
+      adoptPhysicalVolume();
+    }
+    return;
+  }
+  if (!previous.known()) {
+    adoptPhysicalVolume();
+    return;
+  }
+  if (!sameVolume(previous, g.fxVolume)) {
+    if (g.pendingReal) {
+      // Latest observed virtual state is sent after the outstanding request.
+      g_volumeMute.store(true);
+    } else {
+      sendVirtualVolume();
+    }
+  }
+}
+
+void acceptPhysicalVolume(const SinkVolume& value) {
+  const auto previous = g.realVolume;
+  g.realVolume = value;
+  if (!g.routeDiscoveryComplete || !g.realVolume.known() || !g.volumeMirrorEnabled) return;
+  if (g.pendingReal) {
+    // Some hardware quantises volume. Accept a changed hardware value as
+    // authoritative, but do not acknowledge unrelated duplicate events.
+    if (!sameVolume(g.realVolume, *g.pendingReal) &&
+        sameVolume(previous, g.realVolume)) return;
+    const bool queued = g.sentFxRequest &&
+        !sameVolume(*g.sentFxRequest, g.fxVolume);
+    g.pendingReal.reset();
+    g.sentFxRequest.reset();
+    if (queued) {
+      sendVirtualVolume();
+      return;
+    }
+  }
+  adoptPhysicalVolume();
+}
+
+void finishPhysicalWrite(int seq) {
+  if (g.volumeWriteSeq < 0 || seq != g.volumeWriteSeq) return;
+  g.volumeWriteSeq = -1;
+  if (!g.pendingReal) return;
+
+  // An ALSA hardware step may round back to the existing gain. For a tiny
+  // rounding difference, restore the actual reported value; never reopen
+  // the mute gate on a substantially unacknowledged volume change.
+  bool near = g.realVolume.known() &&
+      g.realVolume.muted == g.pendingReal->muted &&
+      g.realVolume.channels.size() == g.pendingReal->channels.size();
+  if (near) {
+    for (size_t i = 0; i < g.realVolume.channels.size(); ++i)
+      if (std::abs(std::cbrt(g.realVolume.channels[i]) -
+                   std::cbrt(g.pendingReal->channels[i])) > 0.01f)
+        near = false;
+  }
+  if (near) {
+    const bool queued = g.sentFxRequest &&
+        !sameVolume(*g.sentFxRequest, g.fxVolume);
+    g.pendingReal.reset();
+    g.sentFxRequest.reset();
+    if (queued) sendVirtualVolume();
+    else adoptPhysicalVolume();
+  } else if (g_verbose) {
+    printf("[pw] physical volume awaiting matching report; output gated\n");
+  }
+}
+
+void onRealNodeParam(void*, int, uint32_t id, uint32_t, uint32_t,
+                     const spa_pod* param) {
+  if (id != SPA_PARAM_Props || !param || g.shuttingDown.load()) return;
+  if (!readVolume(param, g.nodeVolume) || !g.nodeVolume.known()) return;
+  // Node Props are a fallback only for devices without a matching route.
+  if (g.routeDiscoveryComplete && g.routeIndex < 0)
+    acceptPhysicalVolume(g.nodeVolume);
+}
+
+void onRealDeviceParam(void*, int, uint32_t id, uint32_t, uint32_t,
+                       const spa_pod* param) {
+  if (id != SPA_PARAM_Route || !param || g.shuttingDown.load()) return;
+  int32_t index = -1, device = -1;
+  const spa_pod* routeProps = nullptr;
+  const spa_pod_prop* p;
+  const auto* obj = (const spa_pod_object*)param;
+  SPA_POD_OBJECT_FOREACH(obj, p) {
+    if (p->key == SPA_PARAM_ROUTE_index)
+      spa_pod_get_int(&p->value, &index);
+    else if (p->key == SPA_PARAM_ROUTE_device)
+      spa_pod_get_int(&p->value, &device);
+    else if (p->key == SPA_PARAM_ROUTE_props)
+      routeProps = &p->value;
+  }
+  if (index < 0 || device != g.profileDevice || !routeProps) return;
+  SinkVolume value;
+  if (!readVolume(routeProps, value) || !value.known()) return;
+
+  if (g.routeIndex != index) {
+    // A port change (e.g. speakers -> headphones) has its own saved volume.
+    // Forget previous requests and adopt the new route before unmuting.
+    g_volumeMute.store(true);
+    g.pendingFx.reset();
+    g.pendingReal.reset();
+    g.sentFxRequest.reset();
+    g.volumeWriteSeq = -1;
+    g.routeIndex = index;
+    g.realVolume = {};
+    if (g_verbose)
+      printf("[pw] using physical device route %d (profile-device=%d)\n",
+             index, device);
+  }
+  acceptPhysicalVolume(value);
+}
+
+void finishRouteDiscovery(int seq) {
+  if (g.routeDiscoverySeq < 0 || seq != g.routeDiscoverySeq) return;
+  g.routeDiscoverySeq = -1;
+  g.routeDiscoveryComplete = true;
+  if (g.routeIndex < 0) {
+    if (g_verbose) printf("[pw] no matching device route; using node volume\n");
+    acceptPhysicalVolume(g.nodeVolume);
+  } else {
+    adoptPhysicalVolume();
+  }
+}
+
+void onRealDeviceInfo(void*, const pw_device_info*) {
+  if (!g.realDevice || g.routeSubscribed) return;
+  g.routeSubscribed = true;
+  uint32_t id = SPA_PARAM_Route;
+  pw_device_subscribe_params(g.realDevice, &id, 1);
+  pw_device_enum_params(g.realDevice, 0, SPA_PARAM_Route, 0, UINT32_MAX, nullptr);
+  // Wait for the initial subscribed/enumerated route events before deciding
+  // whether node Props are needed as a fallback.
+  g.routeDiscoverySeq = pw_core_sync(g.core, PW_ID_CORE, 0);
+}
+
+const pw_device_events kRealDeviceEvents = []() {
+  pw_device_events e{};
+  e.version = PW_VERSION_DEVICE_EVENTS;
+  e.info = onRealDeviceInfo;
+  e.param = onRealDeviceParam;
+  return e;
+}();
+
+void onFxNodeInfo(void*, const pw_node_info*) {
+  if (!g.fxNode) return;
+  uint32_t id = SPA_PARAM_Props;
+  pw_node_subscribe_params(g.fxNode, &id, 1);
+}
+
+void onRealNodeInfo(void*, const pw_node_info* info) {
+  if (!g.realNode) return;
+  if (!g.realNodeInfoSeen) {
+    g.realNodeInfoSeen = true;
+    if (info && info->props) {
+      if (const char* device = spa_dict_lookup(info->props, PW_KEY_DEVICE_ID))
+        g.realDeviceId = (uint32_t)std::strtoul(device, nullptr, 10);
+      if (const char* profile = spa_dict_lookup(info->props, "card.profile.device"))
+        g.profileDevice = (int32_t)std::strtol(profile, nullptr, 10);
+    }
+    if (g.realDeviceId != SPA_ID_INVALID && g.profileDevice >= 0) {
+      g.realDevice = (pw_device*)pw_registry_bind(g.reg, g.realDeviceId,
+          PW_TYPE_INTERFACE_Device, PW_VERSION_DEVICE, 0);
+      if (g.realDevice) {
+        g.realDeviceListener = {};
+        pw_device_add_listener(g.realDevice, &g.realDeviceListener,
+                               &kRealDeviceEvents, nullptr);
+      } else {
+        // A card that cannot be bound must not receive guessed node writes.
+        fprintf(stderr, "[pw] unable to bind physical audio device; output muted\n");
+      }
+    } else {
+      g.routeDiscoveryComplete = true;
+      if (g_verbose) printf("[pw] output has no card/profile device; using node volume\n");
+    }
+  }
+  uint32_t id = SPA_PARAM_Props;
+  pw_node_subscribe_params(g.realNode, &id, 1);
 }
 
 const pw_node_events kFxNodeEvents = []() {
@@ -592,6 +894,57 @@ const pw_node_events kFxNodeEvents = []() {
   e.param = onFxNodeParam;
   return e;
 }();
+
+const pw_node_events kRealNodeEvents = []() {
+  pw_node_events e{};
+  e.version = PW_VERSION_NODE_EVENTS;
+  e.info = onRealNodeInfo;
+  e.param = onRealNodeParam;
+  return e;
+}();
+
+void clearRealVolume() {
+  g_volumeMute.store(true);
+  g.realVolume = {};
+  g.nodeVolume = {};
+  g.pendingReal.reset();
+  g.pendingFx.reset();
+  g.sentFxRequest.reset();
+  g.routeIndex = g.profileDevice = -1;
+  g.realDeviceId = SPA_ID_INVALID;
+  g.routeDiscoverySeq = -1;
+  g.volumeWriteSeq = -1;
+  g.routeDiscoveryComplete = true;
+  g.routeSubscribed = false;
+  g.realNodeInfoSeen = false;
+  if (g.realDevice) {
+    spa_hook_remove(&g.realDeviceListener);
+    pw_proxy_destroy((pw_proxy*)g.realDevice);
+    g.realDevice = nullptr;
+  }
+  if (g.realNode) {
+    spa_hook_remove(&g.realNodeListener);
+    pw_proxy_destroy((pw_proxy*)g.realNode);
+    g.realNode = nullptr;
+  }
+}
+
+void bindRealVolume() {
+  clearRealVolume();
+  auto* sink = findSinkByNodeName(g.realNodeName);
+  if (!sink) return;
+  g.realDeviceId = sink->deviceId;
+  g.profileDevice = sink->profileDevice;
+  // Wait for the full node info: registry-global properties need not contain
+  // card.profile.device, but the initial node info normally does.
+  g.routeDiscoveryComplete = false;
+  g.realNode = (pw_node*)pw_registry_bind(g.reg, sink->nodeId,
+      PW_TYPE_INTERFACE_Node, PW_VERSION_NODE, 0);
+  if (g.realNode) {
+    g.realNodeListener = {};
+    pw_node_add_listener(g.realNode, &g.realNodeListener, &kRealNodeEvents, nullptr);
+  }
+}
 
 // ---- streams ----
 
@@ -622,16 +975,13 @@ void playProcess(void*) {
       memset((float*)d->data + got * kCh, 0, (frames - got) * kCh * sizeof(float));
       g_drift.underruns.fetch_add(1, std::memory_order_relaxed);
     }
-    // Apply listening volume after DSP processing.
+    // The physical sink owns listening gain. Ramp only the mute/sync gate.
     const bool muted =
         g_volumeMute.load(std::memory_order_relaxed)
         || g_muted.load(std::memory_order_relaxed);
 
-    const float targetLeft = muted ? 0.0f :
-        g_volumeLeft.load(std::memory_order_relaxed);
-
-    const float targetRight = muted ? 0.0f :
-        g_volumeRight.load(std::memory_order_relaxed);
+    const float targetLeft = muted ? 0.0f : 1.0f;
+    const float targetRight = muted ? 0.0f : 1.0f;
 
     // Maximum gain change per frame.
     // Full-scale transition takes about 10ms at 48kHz.
@@ -711,6 +1061,7 @@ bool connectStream(pw_stream* s, pw_direction dir) {
 bool makeStreams() {
   if (g.realNodeName.empty() || g.realNodeName == kFxNodeName) return false;
   if (!findSinkByNodeName(g.realNodeName)) return false;
+  bindRealVolume();
 
   pw_properties* cp = pw_properties_new(
       PW_KEY_MEDIA_TYPE, "Audio",
@@ -775,8 +1126,10 @@ void destroyStreams() {
 bool makePlaybackStream() {
   // Output-switch path: recreate only the playback stream.
   if (g.playStream) { pw_stream_destroy(g.playStream); g.playStream = nullptr; }
+  clearRealVolume();
   if (g.realNodeName.empty() || g.realNodeName == kFxNodeName) return false;
   if (!findSinkByNodeName(g.realNodeName)) return false;
+  bindRealVolume();
 
   pw_properties* pp = pw_properties_new(
       PW_KEY_MEDIA_TYPE, "Audio",
@@ -1054,6 +1407,7 @@ static bool initialisePipeWire(
   // Routing activation is controlled by the application.
   bool ok = makeStreams();
   g.startupComplete = ok;
+  updateVolumeRouting();
 
   if (g_verbose)
     printf("[pw] startup %s (prev='%s' real='%s')\n", ok ? "OK" : "FAILED", g.prevSink.c_str(), g.realNodeName.c_str());
@@ -1076,11 +1430,7 @@ static void releasePipeWireResources() {
     g.fxNode = nullptr;
   }
 
-  if (g.realNode) {
-    spa_hook_remove(&g.realNodeListener);
-    pw_proxy_destroy((pw_proxy*)g.realNode);
-    g.realNode = nullptr;
-  }
+  clearRealVolume();
 
   if (g.sinkProxy) {
     pw_proxy_destroy(g.sinkProxy);
@@ -1301,7 +1651,7 @@ bool pwRestorePrevious(const std::string& prevSink, bool currentIsFxsound) {
 }
 
 void pwMirrorVolumeTick() {
-  // Volume sync is fully event-driven with cooldown and deadband.
+  // Volume sync is event-driven on the PipeWire control loop.
 }
 
 void pwFlushBuffers() {
