@@ -73,7 +73,7 @@ Wait for the APT repository's GitHub Pages deployment and validate the live sign
 - [ ] Test package download, clean installation or upgrade as appropriate; check engine, presets and applet.
 - [ ] Confirm website, release notes and documentation links; archive signed assets locally.
 
-Alpha 5 established the repository and passed live AMD64 signature, download and reinstallation tests. Upgrades between versions, fresh APT installs and ARM64 audio testing remain outstanding. The new publishing script still needs a real-key check on the maintainer machine.
+Alpha 5 established the repository and passed live AMD64 signature, download and reinstallation tests. Upgrades between versions, fresh APT installs and ARM64 audio testing remain outstanding. The publishing script passed its check-only test against the published Alpha 5 release using the actual maintainer signing key. Both freshly generated metadata signatures verified; the live APT repository was unchanged. The first live publication using the script remains to be tested on the next release.
 
 ## Arch Linux
 

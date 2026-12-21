@@ -108,7 +108,8 @@ community-developed integrations using the shared applet infrastructure.
 - [x] AMD64 repository registration, authenticated download and reinstallation
 - [x] Public README, release notes and website installation guide
 - [x] Maintainer publishing script and release checklist
-- [ ] Validate publishing script with the actual local signing key and next release
+- [x] Check-only publishing script validated against the signed Alpha 5 release using the maintainer's real signing key
+- [ ] Publish the next approved release using the publishing script and verify the live APT upgrade
 - [ ] Fresh APT installation and end-to-end upgrade between versions
 - [ ] Physical ARM64 installation and audio validation
 - [ ] Consider stable channel and archive retention / metadata refresh policy
