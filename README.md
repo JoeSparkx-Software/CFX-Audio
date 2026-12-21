@@ -171,11 +171,11 @@ Hardware OpenGL or Vulkan may not work on every system. Software rendering may h
 - Physical ARM64 hardware and DSP testing
 - Continued Wayland-first compatibility and visualizer investigation
 
-Flatpak is not currently planned. See the [project roadmap](ROADMAP.md) and [testing guide](docs/TESTING.md) for verification priorities and how to help.
+Flatpak and Snap are not currently planned. See the [project roadmap](ROADMAP.md) and [testing guide](docs/TESTING.md) for verification priorities and how to help.
 
 ## Installation
 
-Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases).
+Install through the official signed APT repository on compatible Debian-based distributions, or download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases).
 
 | Distribution format | Architecture | Status |
 | --- | --- | --- |
@@ -188,6 +188,80 @@ Download packages from [GitHub Releases](https://github.com/JoeSparkx-Software/C
 Download only packages available for your architecture on the release page. ARM64 builds are not yet confirmed on physical ARM64 audio hardware. See [packaging documentation](docs/PACKAGING.md) for limitations.
 
 ### Ubuntu, Pop!_OS and compatible Debian-based distributions
+
+#### Install from the APT repository
+
+The official signed CFX Audio APT repository is the recommended installation
+method for compatible Debian-based distributions.
+
+- AMD64 (x86_64): supported package architecture.
+- ARM64 (AArch64): experimental; native hardware testing is ongoing.
+- Current release channel: `preview`.
+
+Ensure `curl` and `gnupg` are installed (`sudo apt install curl gnupg`),
+then run the following in Bash:
+
+```bash
+(
+    set -euo pipefail
+
+    BASE="https://joesparkx-software.github.io/CFX-Audio-APT"
+    FPR="696831E29CEB5954E4B8F6149B48062B6BD91772"
+    ARCH="$(dpkg --print-architecture)"
+
+    case "$ARCH" in
+        amd64) ;;
+        arm64) echo "Warning: ARM64 support is experimental." ;;
+        *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
+    esac
+
+    KEY="$(mktemp)"
+    trap 'rm -f "$KEY"' EXIT
+
+    curl -fsSL "$BASE/cfx-audio.gpg" -o "$KEY"
+
+    ACTUAL="$(gpg --batch --show-keys --with-colons "$KEY" |
+        awk -F: '$1=="pub"{p=1;next} $1=="fpr"&&p{print $10;p=0}')"
+
+    if [[ "$ACTUAL" != "$FPR" ]]; then
+        echo "Signing key verification failed."
+        exit 1
+    fi
+
+    sudo install -Dm644 "$KEY" /etc/apt/keyrings/cfx-audio.gpg
+
+    sudo tee /etc/apt/sources.list.d/cfx-audio.sources >/dev/null <<EOF
+Types: deb
+URIs: $BASE/
+Suites: preview
+Components: main
+Architectures: $ARCH
+Signed-By: /etc/apt/keyrings/cfx-audio.gpg
+EOF
+
+    sudo apt update
+    sudo apt install cfx-audio
+)
+```
+
+Future CFX Audio updates are available through your normal package manager:
+
+```bash
+sudo apt update
+sudo apt upgrade
+```
+
+Only preview releases are currently published. The packages require compatible
+system libraries, including glibc 2.39 or newer, PipeWire and systemd;
+older distributions may not be compatible.
+
+APT repository registration, package download and reinstallation have been tested on Pop!_OS (amd64).
+Fresh installation, upgrades between versions and physical ARM64 testing remain
+verification priorities.
+
+Repository: [CFX Audio APT](https://github.com/JoeSparkx-Software/CFX-Audio-APT)
+
+#### Manual DEB installation
 
 After verifying the release checksums, run the applicable command from a directory containing a single matching package:
 
