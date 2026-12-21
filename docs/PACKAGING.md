@@ -10,7 +10,7 @@
 | AppImage | x86_64 | Experimental |
 | DEB | arm64 (AArch64) | Experimental native CI build |
 
-Flatpak is not currently a maintainer-led development target.
+Flatpak and Snap are not currently maintainer-led development targets.
 
 Initial ARM64 CI compilation and automated tests succeeded. Physical ARM64 hardware, DSP, audio routing and desktop validation remain outstanding; do not describe the architecture as production-supported.
 
@@ -33,6 +33,47 @@ including the installed background engine service.
 Native package staging includes the COSMIC applet, the Control Centre launcher and metallic application icon, and the monochrome applet icon.
 
 Installing the package does not automatically register the applet on a panel. In a COSMIC/Wayland session, choose **CFX Audio - Cosmic / Wayland** in Control Centre Settings → Applets, select a panel and start the applet. The native COSMIC panel settings remain an alternative. The existing application and applet IDs are unchanged.
+
+## Signed APT repository (preview)
+
+The public [CFX Audio APT repository](https://github.com/JoeSparkx-Software/CFX-Audio-APT) is hosted via GitHub Pages. It serves AMD64 and experimental ARM64 DEB packages. User installation instructions are in the [README](../README.md#install-from-the-apt-repository) and the [APT installation page](https://joesparkx-software.github.io/CFX-Audio-APT/).
+
+Metadata is generated and signed locally; the private key stays in the maintainer's existing GnuPG keyring. The release assets in GitHub Releases remain the authoritative approved artifacts. Do not publish unsigned CI builds or replace an existing package with different bytes at the same version.
+
+### Publishing a preview release
+
+Prerequisites: Bash, Git, authenticated GitHub CLI, GnuPG, apt-utils, dpkg and gzip; a clean, up-to-date local clone of the APT repository on main, and the complete locally signed release directory (including all files in SHA256SUMS). Both Debian architectures must be available.
+
+After the approved prerelease is published on GitHub, run the publishing script from the CFX Audio checkout. For example, to validate Alpha 5 using its original signed directory:
+
+```bash
+bash packaging/publish-apt.sh --check v0.1.0-alpha.5 /path/to/signed-release ~/Documents/GitHub/CFX-Audio-APT
+```
+
+The check mode verifies the published release manifests, checksums, package name/version/architecture, repository key and staged signatures. It requires the local signing key but does not modify or publish the APT checkout. Use the actual release tag and signed directory each time.
+
+Once checks pass, publish using the same arguments with the explicit publish option:
+
+```bash
+bash packaging/publish-apt.sh --publish v0.1.0-alpha.5 /path/to/signed-release ~/Documents/GitHub/CFX-Audio-APT
+```
+
+Do not republish Alpha 5 merely to test the workflow; use check mode. The script generates indexes for both architectures, retains existing packages, signs Release and InRelease, commits only pool and preview metadata, and pushes main. It rejects downgrades, altered existing package versions and a dirty or out-of-date checkout. If a publish fails after committing locally, inspect Git status and the remote before retrying; do not force-push.
+
+Wait for the APT repository's GitHub Pages deployment and validate the live signatures, package candidate, download and installation. Check repository disk usage as versions accumulate; historical packages are retained for now. Stable releases will need a separately configured stable channel. Periodic metadata refresh, expiry policy and repository retention are deferred until needed.
+
+### Release checklist
+
+- [ ] Build all release formats from the exact release commit and verify CI outputs.
+- [ ] Sign the release assets locally with packaging/sign-release.sh.
+- [ ] Verify signed checksums, package metadata and release tag; publish the approved GitHub prerelease.
+- [ ] Run publish-apt.sh in check mode and review successful verification.
+- [ ] Run publish-apt.sh in publish mode and wait for GitHub Pages deployment.
+- [ ] Verify live InRelease with the pinned public key and run apt update; confirm apt-cache policy cfx-audio points to the new version.
+- [ ] Test package download, clean installation or upgrade as appropriate; check engine, presets and applet.
+- [ ] Confirm website, release notes and documentation links; archive signed assets locally.
+
+Alpha 5 established the repository and passed live AMD64 signature, download and reinstallation tests. Upgrades between versions, fresh APT installs and ARM64 audio testing remain outstanding. The new publishing script still needs a real-key check on the maintainer machine.
 
 ## Arch Linux
 

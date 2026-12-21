@@ -101,6 +101,18 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Publish Alpha 5
 - [x] Extend release signing infrastructure for ARM64 packages
 
+## Post-Alpha 5: APT distribution
+
+- [x] Separate GitHub Pages APT repository and signed preview metadata
+- [x] AMD64 and experimental ARM64 Alpha 5 DEBs published
+- [x] AMD64 repository registration, authenticated download and reinstallation
+- [x] Public README, release notes and website installation guide
+- [x] Maintainer publishing script and release checklist
+- [ ] Validate publishing script with the actual local signing key and next release
+- [ ] Fresh APT installation and end-to-end upgrade between versions
+- [ ] Physical ARM64 installation and audio validation
+- [ ] Consider stable channel and archive retention / metadata refresh policy
+
 ## Post-Alpha 5 compatibility and appearance polish
 
 - [ ] Broader desktop compatibility and audio stability testing
@@ -134,14 +146,15 @@ system-wide audio processing.
 
 | Format | Direction |
 | --- | --- |
-| DEB (x86_64) | Official native package |
+| DEB (x86_64) | Official native package; signed APT preview repository |
 | RPM (x86_64) | Official native package |
 | Arch Linux (x86_64) | Experimental native package; desktop validation ongoing |
 | AppImage (x86_64) | Experimental portable distribution |
 | Flatpak | Not currently planned |
+| Snap | Not currently planned |
 | DEB (ARM64/AArch64) | Experimental native CI build; community hardware testing requested |
 
-Flatpak is not an active development target because of the additional
+Flatpak and Snap are not active development targets because of the additional
 complexities surrounding sandboxed system audio, persistent services
 and native desktop applet integration. Community-maintained solutions
 may be considered in the future.
@@ -151,6 +164,7 @@ Native ARM64 compilation and automated tests have succeeded during initial CI de
 Future work includes:
 
 - Additional conventional package formats where justified
+- Potential signed DNF repository for Fedora
 - Potential Arch User Repository contribution
 - Project website and release documentation
 - Community contribution and maintainer workflows
