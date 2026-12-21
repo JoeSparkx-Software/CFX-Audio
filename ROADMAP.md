@@ -129,6 +129,7 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Synchronise CFX controls with the selected physical device route
 - [x] Remove redundant listening gain from engine playback
 - [x] Initial maintainer listening test on Ryzen analogue output
+- [x] Successful x86_64 and experimental ARM64 CI builds for the hotfix
 - [ ] Complete volume, mute, device switching and restart regression tests
 - [ ] Publish signed Alpha 5.1 packages and update the APT preview repository
 
@@ -145,6 +146,29 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Review FxSound's Model Context Protocol (MCP) functionality and assess its suitability for CFX Audio on Linux
 - [ ] Consider optional, explicitly enabled local MCP integration through the existing engine control interface, with a narrowly scoped set of audio controls and a security review
 - [ ] Evaluate compatibility, licensing and maintenance implications before committing to implementation
+
+## Linux release readiness
+
+- [ ] Validate the AMD64 DEB and RPM packages on supported distributions, including upgrades, removal and normal audio restoration
+- [ ] Establish a signed Fedora DNF repository and validate installation and upgrades
+- [ ] Promote validated AMD64 native packages from preview to stable when testing supports it
+- [ ] Keep Arch, AppImage and ARM64 packages experimental pending wider validation
+
+Tentative target: January 2027, subject to stability and community feedback.
+
+## Future research: macOS feasibility
+
+Target investigation in approximately mid-January 2027, after Linux release readiness work and before independent DSP engine research.
+
+- [ ] Assess Core Audio integration, permissions, device switching and safe audio restoration
+- [ ] Identify reusable DSP and Rust components and isolate platform-specific audio backends
+- [ ] Evaluate native Control Centre and menu bar integration
+- [ ] Build and test Apple Silicon artifacts using macOS CI
+- [ ] Validate audio and desktop integration on a physical Apple Silicon Mac
+- [ ] Investigate Intel compatibility where practical, without committing to legacy macOS support
+- [ ] Evaluate direct distribution, signing and notarisation requirements
+
+This is an exploratory target, not a supported platform or release commitment.
 
 ## Long-term research: independent DSP engine
 

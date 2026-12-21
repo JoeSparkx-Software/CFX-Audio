@@ -63,6 +63,26 @@ renderer preference, symptoms, and whether software OpenGL helps.
 - [ ] Verify incompatible or discovery-only applet providers cannot
   trigger unsupported lifecycle actions.
 
+## Alpha 5.1 volume regression tests
+
+Start at a comfortable listening level. Use the same source and physical output when comparing direct playback with CFX Audio bypassed.
+
+- [ ] Compare direct system playback with playback through CFX Audio with enhancement disabled; check for unexpected attenuation or jumps.
+- [ ] Change volume using desktop controls, keyboard media keys and the COSMIC applet; check that the displayed level and actual listening level remain consistent.
+- [ ] Verify mute and unmute, including switching between virtual and physical output.
+- [ ] Switch between available physical outputs (analogue, HDMI or Bluetooth); check that volume is appropriate for each device and that the previous output is not unexpectedly changed.
+- [ ] Stop and restart the engine and sign out and back in; verify volume, mute and routing restoration.
+
+For a volume-related report, capture the default sink and volume state before and after reproducing the issue:
+
+```bash
+pactl get-default-sink
+pactl list sinks | grep -E 'Sink #|Name:|Mute:|Volume:'
+wpctl status
+```
+
+Include the control used, selected output, enhancement state and observed behaviour. Review diagnostic output for private information before posting.
+
 ## Experimental ARM64
 
 We specifically welcome results from physical ARM64 Linux systems

@@ -158,6 +158,8 @@ Version-specific build, packaging and testing documentation remains in [docs/](d
 
 CFX Audio is in public alpha. Alpha 5 includes native applet management, ten colour themes, X11 compatibility defaults, experimental ARM64 Debian packages and signed APT distribution.
 
+Alpha 5.1 addresses inconsistent listening volume by synchronising controls with the selected physical audio output and removing redundant gain in the CFX audio path. Wider device and desktop regression testing is ongoing.
+
 Pop!_OS/COSMIC is the primary development environment. Broader Linux desktop and hardware validation is ongoing. Wayland is preferred; see the [graphics troubleshooting guide](https://github.com/JoeSparkx-Software/CFX-Audio/wiki/Troubleshooting) for X11 compatibility. Flatpak and Snap are not currently planned.
 
 Consult the [compatibility reports](https://github.com/JoeSparkx-Software/CFX-Audio/wiki/Compatibility-and-Testing), [roadmap](ROADMAP.md) and [releases](https://github.com/JoeSparkx-Software/CFX-Audio/releases) for current progress.
