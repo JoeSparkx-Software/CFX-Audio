@@ -109,8 +109,9 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Public README, release notes and website installation guide
 - [x] Maintainer publishing script and release checklist
 - [x] Check-only publishing script validated against the signed Alpha 5 release using the maintainer's real signing key
-- [ ] Publish the next approved release using the publishing script and verify the live APT upgrade
-- [ ] Fresh APT installation and end-to-end upgrade between versions
+- [x] Publish Alpha 5.1 using the publishing script and verify the live AMD64 APT upgrade
+- [x] End-to-end AMD64 APT upgrade from Alpha 5 to Alpha 5.1
+- [ ] Fresh APT installation
 - [ ] Physical ARM64 installation and audio validation
 - [ ] Consider stable channel and archive retention / metadata refresh policy
 
@@ -131,7 +132,7 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Initial maintainer listening test on Ryzen analogue output
 - [x] Successful x86_64 and experimental ARM64 CI builds for the hotfix
 - [ ] Complete volume, mute, device switching and restart regression tests
-- [ ] Publish signed Alpha 5.1 packages and update the APT preview repository
+- [x] Publish signed Alpha 5.1 packages and update the APT preview repository
 
 ## Alpha 6: Release engineering
 
