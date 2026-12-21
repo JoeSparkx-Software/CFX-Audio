@@ -123,6 +123,23 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Refine desktop integration based on community feedback
 - [ ] Community-led lifecycle adapters for additional applet providers
 
+## Alpha 5.1: Audio volume hotfix
+
+- [x] Identify independent virtual and physical listening gain
+- [x] Synchronise CFX controls with the selected physical device route
+- [x] Remove redundant listening gain from engine playback
+- [x] Initial maintainer listening test on Ryzen analogue output
+- [ ] Complete volume, mute, device switching and restart regression tests
+- [ ] Publish signed Alpha 5.1 packages and update the APT preview repository
+
+## Alpha 6: Release engineering
+
+- [ ] Evaluate a dedicated revocable release-signing subkey for GitHub Actions; keep the primary private key offline
+- [ ] Restrict signing to a protected release environment with manual approval
+- [ ] Verify package signatures and signed checksums, including ARM64
+- [ ] Produce one downloadable signed release artifact after CI validation
+- [ ] Retain manual GitHub release and APT publication until the automated signing workflow is validated
+
 ## Future integrations (exploratory)
 
 - [ ] Review FxSound's Model Context Protocol (MCP) functionality and assess its suitability for CFX Audio on Linux

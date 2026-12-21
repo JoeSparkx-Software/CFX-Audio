@@ -20,9 +20,9 @@ export GNUPGHOME="$HOME/.local/share/cafx-signing/gnupg"
 if [[ -t 0 ]]; then export GPG_TTY="$(tty)"; fi
 
 # Only preview releases may be published with this script.
-[[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.([1-9][0-9]*)$ ]] ||
+[[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.([1-9][0-9]*)(\.[1-9][0-9]*)?$ ]] ||
     fail "Expected an approved preview tag, e.g. v0.1.0-alpha.5"
-VERSION="${BASH_REMATCH[1]}~${BASH_REMATCH[2]}${BASH_REMATCH[3]}"
+VERSION="${BASH_REMATCH[1]}~${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]:-}"
 
 for tool in git gh gpg gpgv apt-ftparchive dpkg-deb dpkg sha256sum gzip; do
     command -v "$tool" >/dev/null || fail "Missing tool: $tool"

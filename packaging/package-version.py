@@ -13,21 +13,21 @@ with (root / "Cargo.toml").open("rb") as file:
     version = tomllib.load(file)["workspace"]["package"]["version"]
 
 match = re.fullmatch(
-    r"(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.([1-9]\d*))?",
+    r"(\d+\.\d+\.\d+)(?:-(alpha|beta|rc)\.([1-9]\d*)(\.[1-9]\d*)?)?",
     version,
 )
 
 if not match:
     raise SystemExit(f"Unsupported package version: {version}")
 
-base, channel, number = match.groups()
+base, channel, number, hotfix = match.groups()
 
 deb_version = base
 rpm_version = base
 rpm_release = "1"
 
 if channel:
-    prerelease = f"{channel}{number}"
+    prerelease = f"{channel}{number}{hotfix or ''}"
     deb_version = f"{base}~{prerelease}"
     rpm_release = f"0.1.{prerelease}"
 
