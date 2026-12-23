@@ -57,10 +57,10 @@ rm -f "$GNUPGHOME/secret.asc"
 gpg --with-colons --with-subkey-fingerprint --list-secret-keys |
     awk -F: -v p="$PRIMARY" -v s="$CFX_SIGNING_FINGERPRINT" '
         $1=="sec" { primary++; if ($15!="#") bad=1; kind="sec" }
-        $1=="ssb" { sub++; if ($15!="+") bad=1; kind="ssb" }
+        $1=="ssb" { subkeys++; if ($15!="+") bad=1; kind="ssb" }
         $1=="fpr" && kind=="sec" { if ($10==p) p_ok=1; kind="" }
         $1=="fpr" && kind=="ssb" { if ($10==s) s_ok=1; kind="" }
-        END { exit !(primary==1 && sub==1 && !bad && p_ok && s_ok) }
+        END { exit !(primary==1 && subkeys==1 && !bad && p_ok && s_ok) }
     ' || fail "Expected only the approved secret subkey and an unavailable primary"
 
 printf '%s\n' "CFX Audio CI signing preflight" > "$GNUPGHOME/probe"
