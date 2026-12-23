@@ -446,7 +446,7 @@ int main(int argc, char** argv)
 
             bool activated = false;
 
-            for (int i = 0; i < 20 && running; ++i) {
+            for (int i = 0; i < 50 && running; ++i) {
                 if (pw::pwGetDefaultOutput() == "cfx_audio") {
                     activated = true;
                     break;
@@ -455,13 +455,22 @@ int main(int argc, char** argv)
                 std::this_thread::sleep_for(100ms);
             }
 
-            if (activated) {
-                std::cout << "Automatic routing: ACTIVE"
-                          << std::endl;
-            } else {
-                std::cerr << "Automatic routing could not be confirmed"
-                          << std::endl;
+            // Do not leave a running but unconfirmed automatic route.
+            // The shutdown guard releases PipeWire resources before the
+            // service manager retries this transient startup failure.
+            if (!running)
+                return 0;
+
+            if (!activated) {
+                std::cerr
+                    << "Automatic routing could not be confirmed; "
+                    << "exiting for service retry"
+                    << std::endl;
+                return 7;
             }
+
+            std::cout << "Automatic routing: ACTIVE"
+                      << std::endl;
         }
 
         server.start();

@@ -2,7 +2,7 @@
 Description=CFX Audio audio enhancement engine
 Wants=pipewire.service wireplumber.service
 After=pipewire.service wireplumber.service
-StartLimitIntervalSec=60
+StartLimitIntervalSec=180
 StartLimitBurst=5
 
 [Service]

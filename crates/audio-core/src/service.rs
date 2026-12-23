@@ -55,6 +55,8 @@ impl EngineService {
                 "--service-type=exec",
                 "--property=Restart=on-failure",
                 "--property=RestartSec=2s",
+                "--property=StartLimitIntervalSec=180",
+                "--property=StartLimitBurst=5",
                 "--property=RestartPreventExitStatus=6",
                 "--property=KillSignal=SIGTERM",
                 "--property=TimeoutStopSec=20s",
