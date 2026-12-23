@@ -658,7 +658,12 @@ jobs:
 
     steps:
       - name: Install signing tools
-        run: dnf install -y git ca-certificates gnupg2 rpm-sign dpkg python3
+        run: |
+          dnf install -y git ca-certificates gnupg2 rpm-sign dpkg python3 diffutils
+          for tool in gpg gpgv gpgconf rpmsign rpmkeys dpkg-deb python3 \
+              awk grep cmp sha256sum realpath basename mktemp mkdir cp rm tee ls; do
+            command -v "$tool" >/dev/null || { echo "Missing signing tool: $tool" >&2; exit 1; }
+          done
 
       - name: Checkout release source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
