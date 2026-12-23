@@ -121,8 +121,8 @@ done
         -o APT::FTPArchive::Release::Description="CFX Audio preview releases" \
         release dists/preview > "$WORK/Release"
     mv "$WORK/Release" dists/preview/Release
-    gpg --local-user "$FPR" --clearsign --output dists/preview/InRelease dists/preview/Release
-    gpg --local-user "$FPR" --armor --detach-sign --output dists/preview/Release.gpg dists/preview/Release
+    gpg --local-user "$FPR!" --clearsign --output dists/preview/InRelease dists/preview/Release
+    gpg --local-user "$FPR!" --armor --detach-sign --output dists/preview/Release.gpg dists/preview/Release
     gpgv --keyring "$KEY" dists/preview/InRelease
     gpgv --keyring "$KEY" dists/preview/Release.gpg dists/preview/Release
 )

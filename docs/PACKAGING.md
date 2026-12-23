@@ -152,6 +152,38 @@ Inspect the individual packaging jobs and downloadable artifacts.
 
 Development artifacts provide SHA256 checksums. Check the downloaded package against its matching artifact checksum file before installing it. Checksums alone do not authenticate an artifact.
 
-Official releases follow the project's signing and release
-verification process. CI artifacts are not automatically
-approved or signed public releases.
+Official release signing is manual-dispatch only on a `release/*` branch.
+Ordinary pushes and pull requests do not receive signing secrets.
+
+For a release branch whose suffix matches the workspace version, run:
+
+    gh workflow run ci.yml --ref release/0.1.0-alpha.5.2
+
+This dispatch builds and tests x86_64 and experimental ARM64 in the
+same workflow run. Approve the `release-signing` environment only
+after checking the release commit and all packaging jobs. The signing
+job requires both Debian architectures, RPM, Arch and AppImage and
+uploads `cfx-audio-signed-release` after successful verification.
+The artifact is not automatically published. Download it and inspect
+its contents before attaching the assets to the GitHub release.
+
+The environment is restricted to release branches and requires maintainer
+approval. Configure the encrypted secrets `CFX_SIGNING_SUBKEY` (export
+of the signing-only secret subkey, never the primary private key) and
+`CFX_SIGNING_PASSPHRASE`, and the environment variable
+`CFX_SIGNING_FINGERPRINT` with the full signing subkey fingerprint.
+The corresponding public certificate is checked into
+`packaging/keys/RPM-GPG-KEY-CFXAudio.asc`. Rotate or revoke the CI
+subkey if necessary and update the public certificate and environment.
+Keep the primary secret offline from CI. The CI job deletes its
+temporary keyring when finished.
+
+Local signing remains available through `packaging/sign-release.sh`;
+it explicitly selects the primary key. Debian and AppImage artifacts
+are authenticated by the signed SHA256 manifest, RPM and Arch also
+have package signatures. APT metadata continues to be signed locally
+with the primary key. Update the APT repository public certificate
+before publishing the first subkey-signed release; existing APT
+installations retain trust in the unchanged primary key.
+Users verifying release checksums or RPM/Arch signatures should refresh
+their copy of the public certificate to include the signing subkey.

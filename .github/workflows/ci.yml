@@ -370,7 +370,7 @@ jobs:
     needs: [package]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !startsWith(github.ref, 'refs/heads/release/') }}
 
     steps:
       - name: Checkout source
@@ -471,7 +471,7 @@ jobs:
     container:
       image: archlinux:base-devel
     timeout-minutes: 60
-    continue-on-error: true
+    continue-on-error: ${{ github.event_name != 'workflow_dispatch' || !startsWith(github.ref, 'refs/heads/release/') }}
 
     defaults:
       run:
@@ -632,5 +632,63 @@ jobs:
           path: |
             dist/*.pkg.tar.zst
             dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+
+  package-arm64:
+    name: Experimental ARM64 release package
+    needs: [native, rust]
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release/')
+    uses: ./.github/workflows/arm64.yml
+
+  sign-release:
+    name: Sign and verify release assets
+    needs: [native, rust, package, package-rpm, package-appimage, package-arch, package-arm64]
+    if: github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release-signing
+    permissions:
+      contents: read
+    container:
+      image: registry.fedoraproject.org/fedora:44
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Install signing tools
+        run: dnf install -y git ca-certificates gnupg2 rpm-sign dpkg python3
+
+      - name: Checkout release source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Download package artifacts from this run
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: cfx-audio-*
+          path: release-artifacts
+          merge-multiple: false
+
+      - name: Sign and verify release artifacts
+        env:
+          CFX_SIGNING_SUBKEY: ${{ secrets.CFX_SIGNING_SUBKEY }}
+          CFX_SIGNING_PASSPHRASE: ${{ secrets.CFX_SIGNING_PASSPHRASE }}
+          CFX_SIGNING_FINGERPRINT: ${{ vars.CFX_SIGNING_FINGERPRINT }}
+        run: |
+          bash packaging/sign-ci-release.sh \
+            release-artifacts/cfx-audio-debian-amd64 \
+            release-artifacts/cfx-audio-rpm-x86_64 \
+            release-artifacts/cfx-audio-arch-x86_64 \
+            release-artifacts/cfx-audio-appimage-x86_64 \
+            release-artifacts/cfx-audio-debian-arm64-experimental
+
+      - name: Upload signed release assets
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cfx-audio-signed-release
+          path: dist/signed-release.*/*
           if-no-files-found: error
           retention-days: 14

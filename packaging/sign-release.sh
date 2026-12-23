@@ -11,10 +11,18 @@ if [[ $# -lt 4 || $# -gt 5 ]]; then
     exit 1
 fi
 
-export GNUPGHOME="$HOME/.local/share/cafx-signing/gnupg"
-export GPG_TTY="$(tty)"
-
 FPR="696831E29CEB5954E4B8F6149B48062B6BD91772"
+
+if [[ ${CFX_CI_SIGNING:-0} == 1 ]]; then
+    : "${GNUPGHOME:?CI must use an isolated GnuPG home}"
+    : "${CFX_SIGNING_FINGERPRINT:?Missing CI signing fingerprint}"
+    [[ $# -eq 5 ]] || { echo "CI requires both Debian architectures" >&2; exit 1; }
+    SIGNER="$CFX_SIGNING_FINGERPRINT"
+else
+    export GNUPGHOME="$HOME/.local/share/cafx-signing/gnupg"
+    if [[ -t 0 ]]; then export GPG_TTY="$(tty)"; fi
+    SIGNER="$FPR"
+fi
 KEY="$ROOT/packaging/keys/RPM-GPG-KEY-CFXAudio.asc"
 
 DEB_DIR="$(realpath -e -- "$1")"
@@ -98,20 +106,38 @@ echo "=== SIGNING RPM ==="
 
 rpmsign --addsign \
     --define "_openpgp_sign gpg" \
-    --key-id "$FPR" \
+    --key-id "$SIGNER!" \
     ./*.rpm
+
+if [[ ${CFX_CI_SIGNING:-0} == 1 ]]; then
+    echo "=== VERIFYING RPM SIGNATURE ==="
+    RPMDB="$(mktemp -d "$GNUPGHOME/rpmdb.XXXXXX")"
+    rpmkeys --dbpath "$RPMDB" --import "$KEY"
+    rpmkeys --dbpath "$RPMDB" --checksig --verbose ./*.rpm | tee "$RPMDB/verification.log"
+    grep -Ei 'signature.*: OK' "$RPMDB/verification.log"
+fi
 
 echo "=== SIGNING ARCH PACKAGE ==="
 
-gpg --local-user "$FPR" \
+gpg --local-user "$SIGNER!" \
     --detach-sign \
     ./*.pkg.tar.zst
 
 echo "=== VERIFYING ARCH PACKAGE SIGNATURE ==="
 
-gpg --verify \
-    ./*.pkg.tar.zst.sig \
-    ./*.pkg.tar.zst
+verify_signature() {
+    if [[ ${CFX_CI_SIGNING:-0} == 1 ]]; then
+        gpgv --keyring "$GNUPGHOME/public.gpg" --status-fd 1 "$1" "$2" |
+            awk -v f="$SIGNER" -v p="$FPR" '
+                $1 == "[GNUPG:]" && $2 == "VALIDSIG" && $3 == f && $NF == p { valid=1 }
+                END { exit !valid }
+            '
+    else
+        gpg --verify "$1" "$2"
+    fi
+}
+
+verify_signature ./*.pkg.tar.zst.sig ./*.pkg.tar.zst
 
 echo "=== GENERATING RELEASE CHECKSUMS ==="
 
@@ -126,12 +152,12 @@ sha256sum \
 
 echo "=== SIGNING CHECKSUMS ==="
 
-gpg --local-user "$FPR" \
+gpg --local-user "$SIGNER!" \
     --armor --detach-sign SHA256SUMS
 
 echo "=== VERIFYING CHECKSUM SIGNATURE ==="
 
-gpg --verify SHA256SUMS.asc SHA256SUMS
+verify_signature SHA256SUMS.asc SHA256SUMS
 
 sha256sum -c SHA256SUMS
 
