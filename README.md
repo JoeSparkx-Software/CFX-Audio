@@ -126,7 +126,7 @@ Official releases provide signed SHA256 checksums. The published signing key fin
 6968 31E2 9CEB 5954 E4B8 F614 9B48 062B 6BD9 1772
 ```
 
-Verify the signature and the exact package checksum before installing a manually downloaded package. See the [verification instructions](https://github.com/JoeSparkx-Software/CFX-Audio/wiki/Installation-and-Updates#release-authenticity-and-integrity).
+From Alpha 5.2, approved CI releases use a dedicated signing subkey. Refresh the public certificate from the official release if verifying signatures with an older copy. The primary fingerprint above is unchanged. Verify the signature and the exact package checksum before installing a manually downloaded package. GitHub may replace the `~` in Alpha 5.2 Debian asset filenames with a dot; restore the filename listed in `SHA256SUMS` locally before running the checksum check, without changing the package contents or manifest. See the [verification instructions](https://github.com/JoeSparkx-Software/CFX-Audio/wiki/Installation-and-Updates#release-authenticity-and-integrity).
 
 ### First-time audio setup
 
@@ -159,6 +159,8 @@ Version-specific build, packaging and testing documentation remains in [docs/](d
 CFX Audio is in public alpha. Alpha 5 includes native applet management, ten colour themes, X11 compatibility defaults, experimental ARM64 Debian packages and signed APT distribution.
 
 Alpha 5.1 addresses inconsistent listening volume by synchronising controls with the selected physical audio output and removing redundant gain in the CFX audio path. Wider device and desktop regression testing is ongoing.
+
+[Alpha 5.2](https://github.com/JoeSparkx-Software/CFX-Audio/releases/tag/v0.1.0-alpha.5.2) adds bounded automatic engine recovery when startup routing cannot be confirmed following a cold boot. It is the first release built and signed through the protected automated release pipeline.
 
 Pop!_OS/COSMIC is the primary development environment. Broader Linux desktop and hardware validation is ongoing. Wayland is preferred; see the [graphics troubleshooting guide](https://github.com/JoeSparkx-Software/CFX-Audio/wiki/Troubleshooting) for X11 compatibility. Flatpak and Snap are not currently planned.
 

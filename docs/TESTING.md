@@ -83,6 +83,26 @@ wpctl status
 
 Include the control used, selected output, enhancement state and observed behaviour. Review diagnostic output for private information before posting.
 
+## Alpha 5.2 cold-boot routing regression tests
+
+- [ ] Enable startup at login and automatic routing; choose the intended physical output.
+- [ ] Shut down completely, power on, log in and play audio. Repeat several times.
+- [ ] Confirm sound returns automatically if startup routing requires a service retry.
+- [ ] Repeat with automatic routing disabled; verify the service respects the preference.
+- [ ] Compare a reboot with a cold boot and check audio after manually restarting or stopping the service.
+
+A successful recovery may include one service restart. Repeated retries,
+persistent silence or incorrect physical output are regression reports.
+Record the package version, whether sound was playing on login and the
+following diagnostic output:
+
+```bash
+systemctl --user show cfx-audio.service -p ActiveState -p NRestarts -p ExecStart
+journalctl --user -u cfx-audio.service -b --no-pager |
+    grep -E 'Automatic routing|Scheduled restart|CFX Audio is running'
+wpctl status
+```
+
 ## Experimental ARM64
 
 We specifically welcome results from physical ARM64 Linux systems

@@ -73,7 +73,7 @@ Wait for the APT repository's GitHub Pages deployment and validate the live sign
 - [ ] Test package download, clean installation or upgrade as appropriate; check engine, presets and applet.
 - [ ] Confirm website, release notes and documentation links; archive signed assets locally.
 
-Alpha 5 established the repository and passed live AMD64 signature, download and reinstallation tests. The maintainer subsequently reported a successful live AMD64 APT upgrade to Alpha 5.1. Fresh APT installs and ARM64 audio testing remain outstanding. The publishing script passed its check-only test against the published Alpha 5 release using the actual maintainer signing key. Both freshly generated metadata signatures verified; the live APT repository was unchanged. The first live publication using the script succeeded for Alpha 5.1; both architecture indexes include the new release and retain Alpha 5.
+Alpha 5 established the repository and passed live AMD64 signature, download and reinstallation tests. The maintainer subsequently reported a successful live AMD64 APT upgrade to Alpha 5.1. Fresh APT installs and ARM64 audio testing remain outstanding. The publishing script passed its check-only test against the published Alpha 5 release using the actual maintainer signing key. Both freshly generated metadata signatures verified; the live APT repository was unchanged. The first live publication using the script succeeded for Alpha 5.1; both architecture indexes include the new release and retain Alpha 5. Alpha 5.2 was published after the APT public certificate was refreshed to include the CI signing subkey, and the maintainer confirmed the AMD64 upgrade.
 
 ## Arch Linux
 
@@ -187,3 +187,19 @@ before publishing the first subkey-signed release; existing APT
 installations retain trust in the unchanged primary key.
 Users verifying release checksums or RPM/Arch signatures should refresh
 their copy of the public certificate to include the signing subkey.
+
+The Alpha 5.2 automated release workflow completed successfully. GitHub
+normalised the tilde in the uploaded Debian asset filenames to a dot.
+For this release, restore the exact filenames in the signed manifest
+before running checksum verification or the APT publisher:
+
+```bash
+mv -n 'cfx-audio_0.1.0.alpha5.2_amd64.deb' 'cfx-audio_0.1.0~alpha5.2_amd64.deb'
+mv -n 'cfx-audio_0.1.0.alpha5.2_arm64.deb' 'cfx-audio_0.1.0~alpha5.2_arm64.deb'
+sha256sum -c SHA256SUMS
+```
+
+Run these commands in the directory containing the downloaded release
+assets, renaming only the files present. Never edit signed checksums.
+Alpha 6 will normalise release asset names before manifest generation;
+Debian package metadata and APT pool filenames will retain canonical versions.

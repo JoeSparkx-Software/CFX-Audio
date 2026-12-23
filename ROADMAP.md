@@ -111,6 +111,7 @@ community-developed integrations using the shared applet infrastructure.
 - [x] Check-only publishing script validated against the signed Alpha 5 release using the maintainer's real signing key
 - [x] Publish Alpha 5.1 using the publishing script and verify the live AMD64 APT upgrade
 - [x] End-to-end AMD64 APT upgrade from Alpha 5 to Alpha 5.1
+- [x] Publish Alpha 5.2 with the refreshed public certificate; validate both architecture indexes and live AMD64 upgrade
 - [ ] Fresh APT installation
 - [ ] Physical ARM64 installation and audio validation
 - [ ] Consider stable channel and archive retention / metadata refresh policy
@@ -134,13 +135,25 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Complete volume, mute, device switching and restart regression tests
 - [x] Publish signed Alpha 5.1 packages and update the APT preview repository
 
+## Alpha 5.2: Startup routing hotfix and release signing
+
+- [x] Reproduce intermittent silent audio after cold boot with automatic routing enabled
+- [x] Allow five seconds for routing confirmation and exit for service retry if unconfirmed
+- [x] Bound service retries for native and portable engines
+- [x] Confirm cold-boot recovery on maintainer development engine
+- [x] Configure a dedicated revocable CI signing subkey; keep the primary private key outside CI
+- [x] Restrict signing to a protected release environment with manual approval
+- [x] Build all five package formats in one release workflow; verify package signatures and signed checksums
+- [x] Produce one downloadable signed release artifact after CI validation
+- [x] Publish Alpha 5.2 and upgrade through signed APT preview
+- [ ] Repeat cold-boot tests on the installed Alpha 5.2 package and other desktops
+
 ## Alpha 6: Release engineering
 
-- [ ] Evaluate a dedicated revocable release-signing subkey for GitHub Actions; keep the primary private key offline
-- [ ] Restrict signing to a protected release environment with manual approval
-- [ ] Verify package signatures and signed checksums, including ARM64
-- [ ] Produce one downloadable signed release artifact after CI validation
-- [ ] Retain manual GitHub release and APT publication until the automated signing workflow is validated
+- [ ] Normalise Debian release asset filenames before signing checksums to avoid GitHub replacing tildes; retain the canonical Debian version in package metadata and APT pool names
+- [ ] Add regression coverage for release filename and checksum verification, including downloads from GitHub Releases
+- [ ] Review signing-subkey expiry, rotation and revocation procedures
+- [ ] Retain manual release approval and APT metadata signing with the primary key
 
 ## Future integrations (exploratory)
 
