@@ -50,7 +50,7 @@ On COSMIC/Wayland, install a native package, open **Settings → Applets**, sele
 
 ### Install from the APT repository
 
-The signed APT repository is recommended for compatible Debian-based Linux distributions. Current channel: **preview**. AMD64 is available; ARM64 remains experimental. Packages require glibc 2.39 or newer, PipeWire, systemd and compatible dependencies.
+The signed APT repository is recommended for compatible Debian-based Linux distributions. The **stable** channel is for AMD64; the **preview** channel remains available for experimental ARM64 and prerelease testing. Packages require glibc 2.39 or newer, PipeWire, systemd and compatible dependencies.
 
 For first-time setup, install curl and GnuPG if needed, then run this block in Bash. It verifies the expected public key fingerprint before registering the repository.
 
@@ -63,8 +63,8 @@ For first-time setup, install curl and GnuPG if needed, then run this block in B
     ARCH="$(dpkg --print-architecture)"
 
     case "$ARCH" in
-        amd64) ;;
-        arm64) echo "Warning: ARM64 support is experimental." ;;
+        amd64) SUITE=stable ;;
+        arm64) SUITE=preview; echo "Warning: ARM64 preview support is experimental." ;;
         *) echo "Unsupported architecture: $ARCH"; exit 1 ;;
     esac
 
@@ -86,7 +86,7 @@ For first-time setup, install curl and GnuPG if needed, then run this block in B
     sudo tee /etc/apt/sources.list.d/cfx-audio.sources >/dev/null <<EOF
 Types: deb
 URIs: $BASE/
-Suites: preview
+Suites: $SUITE
 Components: main
 Architectures: $ARCH
 Signed-By: /etc/apt/keyrings/cfx-audio.gpg
@@ -96,6 +96,8 @@ EOF
     sudo apt install cfx-audio
 )
 ```
+
+Existing AMD64 preview users can run the same setup block to switch to stable without uninstalling or resetting their settings. ARM64 users remain on preview; the experimental 1.0.0 ARM64 package is also available from GitHub Releases.
 
 Once the repository is registered, install or update CFX Audio through your normal package manager:
 
@@ -156,7 +158,9 @@ Version-specific build, packaging and testing documentation remains in [docs/](d
 
 ## Development status
 
-CFX Audio is in public alpha. Alpha 5 includes native applet management, ten colour themes, X11 compatibility defaults, experimental ARM64 Debian packages and signed APT distribution.
+CFX Audio 1.0.0 is the first stable release for AMD64 native DEB and RPM packages, promoting the Alpha 5.2 code after several days of maintainer use without reported regressions. This is not a guarantee of compatibility with every Linux desktop or audio device. Arch, AppImage and ARM64 packages remain experimental.
+
+Alpha 5 introduced native applet management, ten colour themes, X11 compatibility defaults, experimental ARM64 Debian packages and signed APT distribution.
 
 Alpha 5.1 addresses inconsistent listening volume by synchronising controls with the selected physical audio output and removing redundant gain in the CFX audio path. Wider device and desktop regression testing is ongoing.
 

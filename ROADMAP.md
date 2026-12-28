@@ -161,14 +161,14 @@ community-developed integrations using the shared applet infrastructure.
 - [ ] Consider optional, explicitly enabled local MCP integration through the existing engine control interface, with a narrowly scoped set of audio controls and a security review
 - [ ] Evaluate compatibility, licensing and maintenance implications before committing to implementation
 
-## Linux release readiness
+## Linux release readiness and 1.0.0
 
 - [ ] Validate the AMD64 DEB and RPM packages on supported distributions, including upgrades, removal and normal audio restoration
 - [ ] Establish a signed Fedora DNF repository and validate installation and upgrades
 - [ ] Promote validated AMD64 native packages from preview to stable when testing supports it
 - [ ] Keep Arch, AppImage and ARM64 packages experimental pending wider validation
 
-Tentative target: January 2027, subject to stability and community feedback.
+1.0.0 promotes the Alpha 5.2 application code to stable following several days of maintainer use without reported bugs. Broader distribution and hardware validation remains open.
 
 ## Future research: macOS feasibility
 
@@ -202,7 +202,7 @@ system-wide audio processing.
 
 | Format | Direction |
 | --- | --- |
-| DEB (x86_64) | Official native package; signed APT preview repository |
+| DEB (x86_64) | Official native package; signed APT stable and preview repositories |
 | RPM (x86_64) | Official native package |
 | Arch Linux (x86_64) | Experimental native package; desktop validation ongoing |
 | AppImage (x86_64) | Experimental portable distribution |

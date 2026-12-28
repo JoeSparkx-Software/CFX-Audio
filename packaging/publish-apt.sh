@@ -19,10 +19,25 @@ FPR="696831E29CEB5954E4B8F6149B48062B6BD91772"
 export GNUPGHOME="$HOME/.local/share/cafx-signing/gnupg"
 if [[ -t 0 ]]; then export GPG_TTY="$(tty)"; fi
 
-# Only preview releases may be published with this script.
-[[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.([1-9][0-9]*)(\.[1-9][0-9]*)?$ ]] ||
-    fail "Expected an approved preview tag, e.g. v0.1.0-alpha.5"
-VERSION="${BASH_REMATCH[1]}~${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]:-}"
+# Stable is AMD64 only until ARM64 physical hardware validation is complete.
+# Keep preview and stable packages in separate pools and indexes.
+if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+    VERSION="${BASH_REMATCH[1]}"
+    CHANNEL=stable
+    PRERELEASE=false
+    ARCHES=(amd64)
+    POOL=pool/stable
+    LABEL="CFX Audio Stable"
+elif [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)-(alpha|beta|rc)\.([1-9][0-9]*)(\.[1-9][0-9]*)?$ ]]; then
+    VERSION="${BASH_REMATCH[1]}~${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]:-}"
+    CHANNEL=preview
+    PRERELEASE=true
+    ARCHES=(amd64 arm64)
+    POOL=pool
+    LABEL="CFX Audio Preview"
+else
+    fail "Expected a version tag, e.g. v1.0.0 or v1.1.0-beta.1"
+fi
 
 for tool in git gh gpg gpgv apt-ftparchive dpkg-deb dpkg sha256sum gzip; do
     command -v "$tool" >/dev/null || fail "Missing tool: $tool"
@@ -51,9 +66,9 @@ WORK="$(mktemp -d)"
 trap 'rm -rf -- "$WORK"' EXIT
 mkdir -p "$WORK/released" "$WORK/stage"
 
-# Require the already-published prerelease and identical signed release manifests.
-[[ "$(gh release view "$TAG" --repo "$SOURCE" --json isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == true')" == true ]] ||
-    fail "Release must be a published GitHub prerelease"
+# Require an already-published release matching the selected channel.
+[[ "$(gh release view "$TAG" --repo "$SOURCE" --json isDraft,isPrerelease --jq ".isDraft == false and .isPrerelease == $PRERELEASE")" == true ]] ||
+    fail "Release must be published with the correct prerelease status for $CHANNEL"
 gh release download "$TAG" --repo "$SOURCE" --dir "$WORK/released" \
     --pattern SHA256SUMS --pattern SHA256SUMS.asc
 cmp "$SIGNED/SHA256SUMS" "$WORK/released/SHA256SUMS"
@@ -68,8 +83,8 @@ gpgv --keyring "$KEY" "$WORK/released/SHA256SUMS.asc" "$WORK/released/SHA256SUMS
 STAGE="$WORK/stage"
 cp -a "$APT/pool" "$STAGE/"
 shopt -s nullglob
-for arch in amd64 arm64; do
-    mkdir -p "$STAGE/pool/$arch" "$STAGE/dists/preview/main/binary-$arch"
+for arch in "${ARCHES[@]}"; do
+    mkdir -p "$STAGE/$POOL/$arch" "$STAGE/dists/$CHANNEL/main/binary-$arch"
     packages=("$SIGNED"/*_"$arch".deb)
     [[ ${#packages[@]} -eq 1 ]] || fail "Expected exactly one $arch package"
     package="${packages[0]}"
@@ -83,7 +98,7 @@ for arch in amd64 arm64; do
     ) || fail "$name is not listed in the signed manifest"
 
     # Reject downgrades and replacement of immutable package versions.
-    for old in "$STAGE/pool/$arch/"*.deb; do
+    for old in "$STAGE/$POOL/$arch/"*.deb; do
         [[ "$(dpkg-deb -f "$old" Package)" == cfx-audio &&
            "$(dpkg-deb -f "$old" Architecture)" == "$arch" ]] ||
             fail "Unexpected package in existing pool: $old"
@@ -94,7 +109,7 @@ for arch in amd64 arm64; do
         fi
     done
 
-    target="$STAGE/pool/$arch/cfx-audio_${VERSION}_${arch}.deb"
+    target="$STAGE/$POOL/$arch/cfx-audio_${VERSION}_${arch}.deb"
     if [[ -e "$target" ]]; then
         cmp -s "$target" "$package" || fail "Refusing to overwrite package"
     else
@@ -102,8 +117,8 @@ for arch in amd64 arm64; do
     fi
     (
         cd "$STAGE"
-        index="dists/preview/main/binary-$arch/Packages"
-        apt-ftparchive packages "pool/$arch" > "$index"
+        index="dists/$CHANNEL/main/binary-$arch/Packages"
+        apt-ftparchive packages "$POOL/$arch" > "$index"
         gzip -n -9 -c "$index" > "$index.gz"
         grep -Fxq "Version: $VERSION" "$index" || fail "Version missing from index"
     )
@@ -113,20 +128,20 @@ done
     cd "$STAGE"
     apt-ftparchive \
         -o APT::FTPArchive::Release::Origin="JoeSparkx Software" \
-        -o APT::FTPArchive::Release::Label="CFX Audio Preview" \
-        -o APT::FTPArchive::Release::Suite=preview \
-        -o APT::FTPArchive::Release::Codename=preview \
-        -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
+        -o APT::FTPArchive::Release::Label="$LABEL" \
+        -o APT::FTPArchive::Release::Suite="$CHANNEL" \
+        -o APT::FTPArchive::Release::Codename="$CHANNEL" \
+        -o APT::FTPArchive::Release::Architectures="${ARCHES[*]}" \
         -o APT::FTPArchive::Release::Components=main \
-        -o APT::FTPArchive::Release::Description="CFX Audio preview releases" \
-        release dists/preview > "$WORK/Release"
-    mv "$WORK/Release" dists/preview/Release
-    gpg --local-user "$FPR!" --clearsign --output dists/preview/InRelease dists/preview/Release
-    gpg --local-user "$FPR!" --armor --detach-sign --output dists/preview/Release.gpg dists/preview/Release
-    gpgv --keyring "$KEY" dists/preview/InRelease
-    gpgv --keyring "$KEY" dists/preview/Release.gpg dists/preview/Release
+        -o APT::FTPArchive::Release::Description="CFX Audio $CHANNEL releases" \
+        release dists/$CHANNEL > "$WORK/Release"
+    mv "$WORK/Release" dists/$CHANNEL/Release
+    gpg --local-user "$FPR!" --clearsign --output dists/$CHANNEL/InRelease dists/$CHANNEL/Release
+    gpg --local-user "$FPR!" --armor --detach-sign --output dists/$CHANNEL/Release.gpg dists/$CHANNEL/Release
+    gpgv --keyring "$KEY" dists/$CHANNEL/InRelease
+    gpgv --keyring "$KEY" dists/$CHANNEL/Release.gpg dists/$CHANNEL/Release
 )
-echo "Verified $TAG (amd64 and arm64)."
+echo "Verified $TAG ($CHANNEL; ${ARCHES[*]})."
 
 if [[ "$MODE" == --check ]]; then
     echo "Check complete; APT checkout and live repository unchanged."
@@ -140,11 +155,16 @@ fi
 git -C "$APT" fetch origin main
 [[ "$(git -C "$APT" rev-parse origin/main)" == "$HEAD_BEFORE" ]] || fail "Remote APT main changed"
 
-cp -a "$STAGE/pool/." "$APT/pool/"
-cp -a "$STAGE/dists/preview/." "$APT/dists/preview/"
-git -C "$APT" add -- pool dists/preview
+for arch in "${ARCHES[@]}"; do
+    mkdir -p "$APT/$POOL/$arch"
+    cp -a "$STAGE/$POOL/$arch/." "$APT/$POOL/$arch/"
+    git -C "$APT" add -- "$POOL/$arch"
+done
+mkdir -p "$APT/dists/$CHANNEL"
+cp -a "$STAGE/dists/$CHANNEL/." "$APT/dists/$CHANNEL/"
+git -C "$APT" add -- "dists/$CHANNEL"
 if ! git -C "$APT" diff --cached --quiet; then
-    git -C "$APT" commit -m "release: publish CFX Audio $TAG to APT preview"
+    git -C "$APT" commit -m "release: publish CFX Audio $TAG to APT $CHANNEL"
 fi
 git -C "$APT" push origin main
 echo "Pushed APT metadata. Wait for GitHub Pages deployment, then smoke-test APT."

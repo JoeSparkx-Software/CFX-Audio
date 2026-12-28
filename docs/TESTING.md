@@ -1,7 +1,6 @@
 # CFX Audio testing and compatibility feedback
 
-CFX Audio is alpha software. Automated tests and CI package builds
-are not a substitute for real desktop and audio hardware validation.
+CFX Audio 1.0.0 is stable for AMD64 native packages; Arch, AppImage and ARM64 remain experimental. Automated tests and CI package builds are not a substitute for real desktop and audio hardware validation.
 
 Please report results via GitHub Issues or Discussions. Include the
 exact version or CI commit and avoid sharing private information.
